@@ -49,6 +49,9 @@
     # --extra-vars still overrides. Env avoids leaking it into make/ps output.
     discord_webhook: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
     # PVE Exporter credentials (set via --extra-vars)
+    # External heartbeat ping URL for the Watchdog alert (healthchecks.io). Optional: while
+    # empty the Watchdog alert routes to "null". Sourced from env like the Discord webhook.
+    healthchecks_watchdog_url: "{{ lookup('env', 'HEALTHCHECKS_WATCHDOG_URL') }}"
     pve_user: ""
     pve_token_name: ""
     pve_token_value: ""

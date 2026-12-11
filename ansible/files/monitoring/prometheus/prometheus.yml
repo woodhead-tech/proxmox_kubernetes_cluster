@@ -35,6 +35,12 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
+  # Alertmanager self-metrics. Without this job the AlertmanagerDown rule
+  # (up{job="alertmanager"} == 0) had no series and could never fire.
+  - job_name: "alertmanager"
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
   # Node Exporter: per-LXC host metrics (CPU, memory, disk, network)
   # monitoring-stack uses the host apt package too (the Docker node-exporter was removed: port 9100 clash).
   # All other LXCs run the prometheus-node-exporter apt package on port 9100.
@@ -87,6 +93,9 @@ scrape_configs:
       - targets: ["192.168.86.51:9100"]
         labels:
           instance: "static-sites"
+      - targets: ["192.168.86.66:9100"]
+        labels:
+          instance: "netbox"
 
   # cAdvisor: Docker container metrics (local)
   - job_name: "cadvisor"
@@ -236,6 +245,7 @@ scrape_configs:
           - http://192.168.86.52:9119     # Hermes dashboard
           # - http://192.168.86.48:7681     # Claude Code ttyd  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - http://192.168.86.51:8083     # Landing page container (static-sites)
+          - http://192.168.86.66:8080/login/  # NetBox DCIM/IPAM
           # - http://192.168.86.131:8080    # Piboard  # DISABLED 2026-11-24: piboard Pi offline
           # - http://192.168.86.136:80      # Klipper Ender 5 Pro (Mainsail)  # DISABLED 2026-11-24: ender5pro Pi offline
           # - http://192.168.86.138:80      # Klipper Ender 3 (Mainsail)  # DISABLED 2026-11-24: ender3 Pi offline
@@ -299,6 +309,7 @@ scrape_configs:
           - https://request.woodhead.tech      # Overseerr
           - https://kanboard.woodhead.tech     # Kanboard (if routed)
           - https://hermes.woodhead.tech       # Hermes dashboard
+          - https://netbox.woodhead.tech       # NetBox DCIM/IPAM (Authentik-gated)
           # - https://claude.woodhead.tech       # Claude Code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
     relabel_configs:
       - source_labels: [__address__]
@@ -317,6 +328,7 @@ scrape_configs:
       - targets:
           - https://192.168.86.40:443           # TrueNAS web UI
           - https://192.168.86.36:9000/health  # Step-CA health endpoint
+          - https://192.168.86.49:8007         # Proxmox Backup Server web UI (self-signed)
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -339,6 +351,7 @@ scrape_configs:
           - 192.168.86.130   # tower1 (pve4)
           - 192.168.86.40    # TrueNAS
           - 192.168.86.41    # Home Assistant VM
+          - 192.168.86.49    # PBS (Proxmox Backup Server)
           # - 192.168.86.131   # Piboard  # DISABLED 2026-11-24: piboard Pi offline
           # - 192.168.86.136   # Klipper Ender 5 Pro  # DISABLED 2026-11-24: ender5pro Pi offline
           # - 192.168.86.138   # Klipper Ender 3  # DISABLED 2026-11-24: ender3 Pi offline
@@ -357,6 +370,7 @@ scrape_configs:
           - 192.168.86.52    # hermes
           # - 192.168.86.48    # claude-code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - 192.168.86.51    # static-sites
+          - 192.168.86.66    # netbox
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

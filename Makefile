@@ -165,7 +165,9 @@ monitoring: ## Deploy monitoring stack (Prometheus, Grafana, Alertmanager, Dexco
 	@# Gutgrinda: make monitoring HA_TOKEN=<long-lived-token>  (writes /etc/prometheus/ha_token for HA scrape)
 	@# DISCORD_WEBHOOK is passed via the environment (never on the command line, so make
 	@# does not echo it): taken from the make var / env if set, else Vaultwarden (needs BW_SESSION).
+	@# HEALTHCHECKS_WATCHDOG_URL (optional) comes from the Vaultwarden note 'Healthchecks Watchdog Ping URL'.
 	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		HEALTHCHECKS_WATCHDOG_URL="$${HEALTHCHECKS_WATCHDOG_URL:-$$(bw get notes 'Healthchecks Watchdog Ping URL' 2>/dev/null)}" \
 		ansible-playbook playbooks/setup-monitoring.yml \
 		$(if $(GRAFANA_PASSWORD),--extra-vars "grafana_password=$(GRAFANA_PASSWORD)") \
 		$(if $(PVE_USER),--extra-vars "pve_user=$(PVE_USER) pve_token_name=$(PVE_TOKEN_NAME) pve_token_value=$(PVE_TOKEN_VALUE)") \

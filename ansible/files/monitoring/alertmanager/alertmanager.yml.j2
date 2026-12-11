@@ -30,6 +30,16 @@ route:
   receiver: "discord"
 
   routes:
+    # Dead-man's switch: the always-firing Watchdog alert is forwarded to an external
+    # heartbeat (healthchecks.io) every couple of minutes. Missing pings = this stack is
+    # down. Routed to "null" until a ping URL is configured, so it never spams Discord.
+    - match:
+        alertname: Watchdog
+      receiver: "{{ 'watchdog' if healthchecks_watchdog_url else 'null' }}"
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 2m
+
 {% if ha_glucose_webhook %}
     # Glucose alerts: SMS + Alexa + Discord (receiver defined below)
     - match:
@@ -74,6 +84,14 @@ receivers:
     discord_configs:
       - webhook_url: "{{ discord_webhook }}"
         send_resolved: true
+{% if healthchecks_watchdog_url %}
+
+  # External dead-man's switch (healthchecks.io ping URL)
+  - name: "watchdog"
+    webhook_configs:
+      - url: "{{ healthchecks_watchdog_url }}"
+        send_resolved: false
+{% endif %}
 {% if ha_glucose_webhook %}
 
   - name: "glucose-alerts"

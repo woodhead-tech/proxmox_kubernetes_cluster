@@ -6,7 +6,7 @@
 #   info:     dashboard only, no notification
 #
 # Alerts fire to Alertmanager, which routes them to Discord/Slack
-# based on severity labels (see alertmanager/alertmanager.yml).
+# based on severity labels (see alertmanager/alertmanager.yml.j2).
 
 groups:
   # --- Service Health ---
@@ -19,6 +19,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
           summary: "Keystone container down: landing page nginx not responding"
           description: "Direct probe to landing page container (192.168.86.51:8083) has been failing for 1 minute. static-sites LXC or nginx container may be down."
 
@@ -29,6 +30,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
           summary: "Keystone service down: lab.woodhead.tech not reachable"
           description: "HTTPS probe to lab.woodhead.tech has been failing for 2 minutes. Traefik routing or TLS may be broken."
 
@@ -39,6 +41,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
           summary: "Service down: {{ $labels.instance }}"
           description: "HTTP probe to {{ $labels.instance }} has been failing for over 2 minutes."
 
@@ -49,6 +52,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
           summary: "Host unreachable: {{ $labels.instance }}"
           description: "ICMP probe to {{ $labels.instance }} has been failing for over 2 minutes."
 
@@ -59,6 +63,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
           summary: "Slow response: {{ $labels.instance }}"
           description: "Response time from {{ $labels.instance }} has been over 3s for 5 minutes."
 
@@ -72,6 +77,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
           summary: "High CPU: {{ $labels.instance }} ({{ $value | printf \"%.1f\" }}%)"
           description: "CPU usage on {{ $labels.instance }} has been above 85% for 5 minutes."
 
@@ -82,6 +88,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
           summary: "High memory: {{ $labels.instance }} ({{ $value | printf \"%.1f\" }}%)"
           description: "Memory usage on {{ $labels.instance }} has been above 90% for 5 minutes."
 
@@ -92,6 +99,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
           summary: "Low disk space: {{ $labels.instance }} ({{ $value | printf \"%.1f\" }}% free)"
           description: "Root filesystem on {{ $labels.instance }} has less than 15% free space."
 
@@ -102,6 +110,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
           summary: "CRITICAL disk space: {{ $labels.instance }} ({{ $value | printf \"%.1f\" }}% free)"
           description: "Root filesystem on {{ $labels.instance }} has less than 5% free space."
 
@@ -114,6 +123,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#container_health"
           summary: "Container restart loop: {{ $labels.name }}"
           description: "Container {{ $labels.name }} has restarted {{ $value }} times in the last 10 minutes."
 
@@ -126,6 +136,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#container_health"
           summary: "High container memory: {{ $labels.name }} ({{ $value | printf \"%.1f\" }}%)"
 
   # --- Traefik ---
@@ -133,20 +144,26 @@ groups:
     rules:
       # High 5xx error rate (>5% of requests)
       - alert: TraefikHighErrorRate
-        expr: sum(rate(traefik_service_requests_total{code=~"5.."}[5m])) / sum(rate(traefik_service_requests_total[5m])) * 100 > 5
+        # error-pages@file is the catch-all for unknown hostnames (bots/scanners), not a
+        # real service, so it is excluded from the error ratio.
+        expr: sum(rate(traefik_service_requests_total{code=~"5..",service!="error-pages@file"}[5m])) / sum(rate(traefik_service_requests_total{service!="error-pages@file"}[5m])) * 100 > 5
         for: 5m
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#traefik"
           summary: "Traefik high error rate ({{ $value | printf \"%.1f\" }}% 5xx)"
           description: "More than 5% of Traefik requests are returning 5xx errors."
 
       # TLS certificate expiring within 14 days
       - alert: TlsCertExpiringSoon
-        expr: (traefik_tls_certs_not_after - time()) / 86400 < 14
+        # max by (cn, sans): a renewed cert sits beside the old one in Traefik's store, so
+        # judge each name by its newest cert (the old one made this fire with 73d left).
+        expr: (max by (cn, sans) (traefik_tls_certs_not_after) - time()) / 86400 < 14
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#traefik"
           summary: "TLS cert expiring in {{ $value | printf \"%.0f\" }} days"
           description: "A Traefik TLS certificate will expire within 14 days. Check ACME renewal."
 
@@ -160,8 +177,9 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#tls_certs"
           summary: "Infra TLS cert expiring: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}d left)"
-          description: "TLS certificate on {{ $labels.instance }} expires in less than 7 days. Run `make cert-check` for details."
+          description: "TLS certificate on {{ $labels.instance }} expires in less than 7 days. Run `make certs-check` for details."
 
       # Internal TLS cert expired or expiring within 1 day
       - alert: InfraCertExpired
@@ -170,6 +188,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#tls_certs"
           summary: "Infra TLS cert expired or expiring TODAY: {{ $labels.instance }}"
           description: "TLS certificate on {{ $labels.instance }} is expired or expires within 24h. Immediate action required."
 
@@ -243,6 +262,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "Nest router {{ $labels.ip }} reports WAN offline"
           description: "The Nest Wifi router says its WAN is down. Check the modem and ISP."
 
@@ -253,6 +273,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "Nest point {{ $labels.ip }} ({{ $labels.role }}) not responding"
           description: "No answer from http://{{ $labels.ip }}/api/v1/status for 10m. Point offline, rebooting, or its IP moved."
 
@@ -262,6 +283,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "Nest point {{ $labels.ip }} ({{ $labels.role }}) rebooted"
           description: "Uptime is {{ $value | humanizeDuration }}. Power event or firmware update. Check the other points and the Proxmox nodes too."
 
@@ -273,6 +295,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "LAN loop: {{ $value | printf \"%.0f\" }} reflected frames in 10m"
           description: "The monitoring LXC is receiving frames with its own source MAC. Likely Nest MoCA backhaul plus mesh looping through the Dell switch (ports 1/3). Watch corosync link flaps. Kanboard #262."
 
@@ -283,6 +306,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "nest-exporter loop detector is not running"
           description: "AF_PACKET socket on {{ $labels.iface }} failed (missing NET_RAW, or wrong interface). LanLoopReflection cannot fire."
 
@@ -293,6 +317,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#nest_wifi"
           summary: "nest-exporter tracks no Nest points"
           description: "LAN sweep found no Nest Wifi points. Check NEST_SUBNET and that the monitoring LXC can reach 192.168.86.1."
 
@@ -305,6 +330,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#home_assistant"
           summary: "Home Assistant unreachable for 5+ minutes"
           description: "HTTP probe to 192.168.86.41:8123 has been failing. Check VM 301 status on Proxmox, verify disk is not zeroed."
 
@@ -326,51 +352,26 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#home_assistant"
           summary: "Home Assistant VM (301) is not running"
           description: "VM 301 is stopped or unreachable via PVE API. Start with: ssh root@pve1 'qm start 301'"
 
   # --- Kubernetes ---
+  # The kube_* rules (node Ready, node count, crashloop, pending) were removed 2026-12-11:
+  # kube-state-metrics is not deployed, so they could never fire. Re-add them when it is
+  # (see docs/ROADMAP.md). Until then the API VIP probe below is the only K8s signal.
   - name: kubernetes
     rules:
-      # Individual node not Ready for 5+ minutes
-      - alert: KubeNodeNotReady
-        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
-        for: 5m
+      # K8s API VIP not accepting TLS connections (blackbox tls_connect probe)
+      - alert: KubeAPIDown
+        expr: probe_success{job="blackbox-tls-cert", instance="192.168.86.100:6443"} == 0
+        for: 3m
         labels:
           severity: critical
         annotations:
-          summary: "K8s node not ready: {{ $labels.node }}"
-          description: "Node {{ $labels.node }} has been NotReady for over 5 minutes. Check talosctl health and VM status on Proxmox."
-
-      # Total ready node count below expected (1 CP + 3 workers = 4)
-      - alert: KubeNodeCountLow
-        expr: count(kube_node_status_condition{condition="Ready",status="true"} == 1) < 4
-        for: 5m
-        labels:
-          severity: critical
-        annotations:
-          summary: "K8s cluster has {{ $value | printf \"%.0f\" }}/4 nodes Ready"
-          description: "Expected 4 Ready nodes (1 control-plane + 3 workers). A node may have silently dropped from the cluster."
-
-      # Pod in CrashLoopBackOff
-      - alert: KubePodCrashLooping
-        expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 * 5 > 0
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Pod crash looping: {{ $labels.namespace }}/{{ $labels.pod }}"
-          description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is crash-looping."
-
-      # Pod stuck in Pending for 15+ minutes
-      - alert: KubePodPending
-        expr: kube_pod_status_phase{phase="Pending"} > 0
-        for: 15m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Pod stuck pending: {{ $labels.namespace }}/{{ $labels.pod }}"
-          description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been Pending for over 15 minutes. Check for resource pressure or scheduling issues."
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#kubernetes"
+          summary: "Kubernetes API VIP 192.168.86.100:6443 is not accepting connections"
+          description: "TLS probe to the K8s API VIP has failed for 3 minutes. Check the control plane VM (talos-cp-0) and run `make health`."
 
   # --- UPS (NUT) ---
   - name: ups
@@ -382,6 +383,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS on battery: {{ $labels.instance }}"
           description: "{{ $labels.instance }} has switched to battery power (status: {{ $labels.status }})."
 
@@ -392,6 +394,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS battery low: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
           description: "Battery charge on {{ $labels.instance }} has been below 50% for 1 minute."
 
@@ -402,6 +405,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS battery critical: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
           description: "Battery charge on {{ $labels.instance }} is below 20%. Imminent shutdown risk."
 
@@ -412,6 +416,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS high load: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
           description: "UPS load on {{ $labels.instance }} has been above 80% for 5 minutes."
 
@@ -422,6 +427,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS overloaded: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}%)"
           description: "UPS load on {{ $labels.instance }} has been above 90% for 5 minutes."
 
@@ -432,6 +438,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ups"
           summary: "UPS low runtime: {{ $labels.instance }} ({{ $value | printf \"%.0f\" }}s)"
           description: "{{ $labels.instance }} has less than 10 minutes of battery runtime remaining."
 
@@ -445,6 +452,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#prometheus"
           summary: "Scrape target down: {{ $labels.job }} / {{ $labels.instance }}"
           description: "Prometheus cannot reach {{ $labels.instance }} (job: {{ $labels.job }}) for 5 minutes."
 
@@ -455,8 +463,95 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#prometheus"
           summary: "Alertmanager is down"
           description: "Prometheus cannot reach Alertmanager. Alerts will not be delivered."
+
+  # --- Meta: the monitoring stack watching itself ---
+  - name: meta
+    rules:
+      # Dead-man's switch. Fires ALWAYS, by design. Alertmanager forwards it to an external
+      # heartbeat (healthchecks.io) every couple of minutes; when the pings stop, Prometheus,
+      # Alertmanager or this whole LXC is down, which nothing inside the stack could report.
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#meta"
+          summary: "Dead-man's switch (always firing by design)"
+          description: "Always-firing heartbeat. If the external check reports it missing, the monitoring stack is not delivering alerts."
+
+  # --- Storage capacity ---
+  # pve-exporter reports every cluster storage from EACH node it scrapes, so the same
+  # storage appears once per node: aggregate with max by (id) or alerts fire 4x.
+  # local-lvm is the LVM thin pool; its data% here matches `lvs` exactly. Thin-pool
+  # METADATA % is not exported (needs node-exporter on the hypervisors; see ROADMAP).
+  - name: storage
+    rules:
+      - alert: PveStorageHigh
+        expr: max by (id) (100 * pve_disk_usage_bytes{id=~"storage/.*"} / (pve_disk_size_bytes{id=~"storage/.*"} > 0)) > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Proxmox storage {{ $labels.id }} is {{ $value | printf \"%.0f\" }}% full"
+          description: "Storage {{ $labels.id }} has been above 80% for 10 minutes. A full thin pool (local-lvm) goes read-only and takes every guest disk on it down."
+
+      - alert: PveStorageCritical
+        expr: max by (id) (100 * pve_disk_usage_bytes{id=~"storage/.*"} / (pve_disk_size_bytes{id=~"storage/.*"} > 0)) > 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Proxmox storage {{ $labels.id }} CRITICAL: {{ $value | printf \"%.0f\" }}% full"
+          description: "Storage {{ $labels.id }} is above 90%. Free space now; see docs/runbooks/lvm-thin-pool-exhaustion.md."
+
+      - alert: CephCapacityHigh
+        expr: 100 * ceph_cluster_total_used_bytes / ceph_cluster_total_bytes > 75
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Ceph cluster {{ $value | printf \"%.0f\" }}% full"
+          description: "Ceph raw usage is above 75%. The nearfull ratio is 85% (rebalancing stops being safe), so act before then."
+
+      - alert: CephCapacityCritical
+        expr: 100 * ceph_cluster_total_used_bytes / ceph_cluster_total_bytes > 85
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Ceph cluster CRITICAL: {{ $value | printf \"%.0f\" }}% full"
+          description: "Ceph raw usage is above the 85% nearfull ratio. Add capacity or delete data before OSDs reach the full ratio and block writes."
+
+      # Linear projection: root filesystem on track to fill within 24h, based on the last 6h.
+      # Catches fast leaks (logs, runaway containers) well before the static <15% alert.
+      - alert: HostDiskFillingUp
+        expr: predict_linear(node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}[6h], 24 * 3600) < 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Disk on {{ $labels.instance }} projected to fill within 24h"
+          description: "At the last 6h trend, the root filesystem on {{ $labels.instance }} runs out of space within a day."
+
+      # pve-exporter's per-request timeout is 5s. A sustained scrape average above 3s means
+      # the Proxmox API is struggling (seen 2026-12-11: p90 4-6s, max 6-10s on all nodes).
+      - alert: PveApiSlow
+        expr: avg_over_time(scrape_duration_seconds{job="proxmox-pve"}[15m]) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Proxmox API on {{ $labels.instance }} is slow ({{ $value | printf \"%.1f\" }}s avg scrape)"
+          description: "Scrapes of {{ $labels.instance }} through pve-exporter average over 3s for 15 minutes; timeouts will drop PVE metrics. Check pveproxy/pvestatd load on that node."
 
   # --- Ceph ---
   - name: ceph
@@ -469,6 +564,7 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
           summary: "Ceph {{ $labels.ceph_daemon }} is down"
           description: "{{ $labels.ceph_daemon }} has been down for 5 minutes; data is under-replicated. Check systemctl status ceph-osd@<id> on its host."
 
@@ -480,6 +576,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
           summary: "No Ceph OSD metrics being scraped"
           description: "No ceph_osd_up series for 10 minutes. The active mgr may be down or its prometheus module disabled; OSD alerts are blind."
 
@@ -490,5 +587,6 @@ groups:
         labels:
           severity: warning
         annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
           summary: "Ceph health is {{ if eq (printf \"%.0f\" $value) \"2\" }}ERR{{ else }}WARN{{ end }}"
           description: "Ceph has not been HEALTH_OK for 30 minutes. Run ceph health detail."
