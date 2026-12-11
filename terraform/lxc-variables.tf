@@ -322,19 +322,6 @@ variable "pxe_disk_size" {
   default     = 8
 }
 
-# --- Pwnagotchi LXC ---
-variable "pwnagotchi_vmid" {
-  description = "VM ID for the Pwnagotchi LXC (must be on pve3 where WiFi dongle is attached)"
-  type        = number
-  default     = 216
-}
-
-variable "pwnagotchi_ip" {
-  description = "Static IP for the Pwnagotchi LXC"
-  type        = string
-  default     = "192.168.86.38"
-}
-
 # --- Vaultwarden LXC ---
 variable "vaultwarden_vmid" {
   description = "VM ID for the Vaultwarden password manager LXC"

@@ -92,7 +92,7 @@ service_groups:
     description: "USB passthrough + WiFi hardware services (excluded from bulk ops)"
     members:
       - { vmid: 210, name: sdr-scanner, type: lxc, disabled: true }  # decommissioned/offline — excluded from status
-      - { vmid: 216, name: pwnagotchi, type: lxc }
+      # pwnagotchi (216) decommissioned 2026-12-11 - removed
       - { vmid: 227, name: ragnar, type: lxc }
 
   k8s:

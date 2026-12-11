@@ -11,7 +11,7 @@ http:
     #   - WireGuard VPN clients (10.0.0.0/8)
     #   - Docker bridge networks (172.16.0.0/12)
     # Used by services that should never be publicly accessible:
-    # pwnagotchi, step-ca
+    # step-ca
     lan-only:
       ipAllowList:
         sourceRange:

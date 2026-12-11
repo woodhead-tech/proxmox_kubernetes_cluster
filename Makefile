@@ -25,7 +25,7 @@
 
 .PHONY: setup prepare prepare-truenas ddns init plan apply \
         apply-truenas apply-homeassistant apply-lxc plan-lxc \
-        traefik arr-stack plex jellyfin monitoring openclaw ollama authentik wireguard homeassistant beardie truenas sdr pxe mailserver zigbee2mqtt claude-os pwnagotchi vaultwarden immich \
+        traefik arr-stack plex jellyfin monitoring openclaw ollama authentik wireguard homeassistant beardie truenas sdr pxe mailserver zigbee2mqtt claude-os vaultwarden immich \
         bootstrap recover-k8s kubeconfig health k8s-base check-iso rejoin-worker harden harden-ssh \
         certs-push certs-pull certs-check approve-csrs \
         patch-proxmox patch-lxc patch-docker patch-docker-monday patch-docker-tuesday \
@@ -102,7 +102,6 @@ plan-lxc: ## Preview LXC container changes only
 		-target=proxmox_virtual_environment_container.zigbee2mqtt \
 		-target=proxmox_virtual_environment_container.claude_os \
 		-target=proxmox_virtual_environment_container.ollama \
-		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.waaagh
 
 apply-lxc: ## Create/update LXC containers only
@@ -121,7 +120,6 @@ apply-lxc: ## Create/update LXC containers only
 		-target=proxmox_virtual_environment_container.zigbee2mqtt \
 		-target=proxmox_virtual_environment_container.claude_os \
 		-target=proxmox_virtual_environment_container.ollama \
-		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.waaagh
 
 # ===== Phase 2-3: LXC Services =====
@@ -265,10 +263,6 @@ vaultwarden: ## Deploy Vaultwarden password manager (VAULTWARDEN_ADMIN_TOKEN, SM
 	fi
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-vaultwarden.yml \
 		--extra-vars "vaultwarden_admin_token=$(VAULTWARDEN_ADMIN_TOKEN) vaultwarden_smtp_user=$(SMTP_USER) vaultwarden_smtp_password=$(SMTP_PASSWORD)"
-
-pwnagotchi: ## Deploy pwnagotchi WiFi learning device (LXC 216 on pve3, RTL8188EUS dongle)
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-pwnagotchi.yml \
-		$(if $(WEB_PASSWORD),--extra-vars "web_password=$(WEB_PASSWORD)")
 
 claude-os: ## Deploy Claude OS AI memory system (OpenAI: OPENAI_API_KEY=sk-..., local: INSTALL_OLLAMA=true)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-claude-os.yml \

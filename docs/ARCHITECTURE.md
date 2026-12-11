@@ -177,7 +177,6 @@ and resource allocation.
 | 192.168.86.34      | mailserver       | LXC    | 212   | Mailcow email (woodhead.tech)       |
 | 192.168.86.36      | step-ca          | LXC    | 222   | Step-CA SSH certificate authority   |
 | 192.168.86.37      | claude-os        | LXC    | 215   | Claude OS AI memory system (paused) |
-| 192.168.86.38      | pwnagotchi       | LXC    | 216   | Pwnagotchi WiFi (on pve3)           |
 | 192.168.86.39      | wireguard        | LXC    | 208   | WireGuard VPN (wg0 remote + wg1 ShopStack) |
 | 192.168.86.40      | truenas          | VM     | 300   | NAS, ZFS, NFS/SMB (direct SATA passthrough on tower1) |
 | 192.168.86.41      | homeassistant    | VM     | 301   | Home Assistant OS + Zigbee2MQTT     |
@@ -439,7 +438,6 @@ in parallel after the host is ready.
 | auto  | Step-CA LXC          | --    | --     | Starts on boot, SSH certificate authority   |
 | auto  | UniFi LXC            | --    | --     | Starts on boot, UniFi Network Application   |
 | auto  | Claude OS LXC        | 215   | --     | Starts on boot, AI memory system            |
-| auto  | Pwnagotchi LXC       | 216   | --     | Starts on boot, USB WiFi dongle (on pve3)   |
 | auto  | Ollama LXC           | 217   | --     | Starts on boot, local LLM inference (iGPU)  |
 | auto  | TV Kiosk LXC         | 225   | --     | Starts on boot, Kodi media center (living room TV) |
 | manual| K8s Cluster          | 400+  | --     | Bootstrapped via `make bootstrap`           |
@@ -647,7 +645,7 @@ consume no CPU regardless of weight.
 - `vm-homeassistant-variables.tf` -- HAOS image URL, sizing
 
 **Terraform state notes:**
-- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, sdr, zigbee2mqtt, claude_os, pwnagotchi, ollama, lxc_ssh_fix.
+- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, sdr, zigbee2mqtt, claude_os, ollama, lxc_ssh_fix.
 - Not in state (VM disk import hangs): truenas (300), homeassistant (301), controlplane (400), K8s workers (410–412). Use `-target` for LXC-only applies.
 - Not in state (deployed manually or pre-terraform): arr (202), plex (203), jellyfin (204), monitoring (205), openclaw (206), kanboard (211), mailserver (212), pxe (213).
 
@@ -880,7 +878,7 @@ Codename "Project Popeye" (named after the house).
 | 30 | 192.168.30.0/24 | IoT (ESP32, 3D printers, Zigbee, smart devices) | "Popeye-IoT" |
 | 40 | 192.168.40.0/24 | Guest WiFi | "Popeye-Guest" |
 | 50 | 192.168.50.0/24 | DMZ (Traefik, Mailcow, WireGuard) | -- (wired) |
-| 99 | 192.168.99.0/24 | Lab (pwnagotchi, offensive tools) | -- (wired) |
+| 99 | 192.168.99.0/24 | Lab (offensive tools) | -- (wired) |
 
 ### Dell X1026 Port Map (Target)
 
@@ -896,7 +894,7 @@ Codename "Project Popeye" (named after the house).
 | 11-12 | Access | -- | 20 | TrueNAS, Raspberry Pis |
 | 13-14 | Access | -- | 10 | Wired workstations |
 | 15 | Access | -- | 30 | Wired IoT |
-| 16 | Access | -- | 99 | Pwnagotchi/Lab |
+| 16 | Access | -- | 99 | Lab |
 | 17-22 | Access | -- | 20 | Future servers / expansion |
 | 23 | Access | -- | 1 | Management access (laptop) |
 | 24 | Trunk | all | 1 | Mirror/debug uplink |
@@ -998,7 +996,7 @@ Services are organized into logical groups that can be started and stopped as a 
 | `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os), 224 (hermes), 225 (tv-kiosk) | ~18GB | No | |
 | `infra` | 212 (mailserver), 213 (pxe) | ~3.5GB | No | |
 | `sdr` | 210 (sdr) | ~2GB | No | RTL-SDR USB passthrough |
-| `special` | 216 (pwnagotchi) | ~1GB | No | Hardware-bound; excluded from bulk ops |
+| `special` | 227 (ragnar) | ~1GB | No | Hardware-bound; excluded from bulk ops |
 | `k8s` | 400 (talos-cp-0), 410 (worker-0), 411 (worker-1), 412 (worker-2) | ~28GB | No | Drain workers before stop |
 
 **Max potential savings:** ~42GB RAM when all non-`core`, non-`storage` groups are stopped.
