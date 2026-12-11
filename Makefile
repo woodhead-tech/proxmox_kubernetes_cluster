@@ -103,7 +103,8 @@ plan-lxc: ## Preview LXC container changes only
 		-target=proxmox_virtual_environment_container.ollama \
 		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.guacamole \
-		-target=proxmox_virtual_environment_container.dev_desktop
+		-target=proxmox_virtual_environment_container.dev_desktop \
+		-target=proxmox_virtual_environment_container.waaagh
 
 apply-lxc: ## Create/update LXC containers only
 	cd $(TERRAFORM_DIR) && terraform apply \
@@ -123,7 +124,8 @@ apply-lxc: ## Create/update LXC containers only
 		-target=proxmox_virtual_environment_container.ollama \
 		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.guacamole \
-		-target=proxmox_virtual_environment_container.dev_desktop
+		-target=proxmox_virtual_environment_container.dev_desktop \
+		-target=proxmox_virtual_environment_container.waaagh
 
 # ===== Phase 2-3: LXC Services =====
 

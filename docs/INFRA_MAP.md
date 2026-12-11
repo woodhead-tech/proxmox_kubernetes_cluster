@@ -198,7 +198,7 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | whisparr.woodhead.tech | 192.168.86.22:6969 | yes | arr-stack.yml |
 | photos.woodhead.tech | 192.168.86.65:80 | **no** | photos.yml |
 
-**Publicly accessible (no Authentik):** alert, booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
+**Publicly accessible (no Authentik):** booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
 
 ---
 
@@ -360,7 +360,7 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
    → Grafana, Prometheus, Alertmanager, docs, resume, consulting, homelab, landing, errors, v2mom, booth, netmap, alertmind, netmap — 13 services go dark.
 
 2. **Which services have no Authentik protection?**
-   → alert, booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, **pwnagotchi** (⚠️ should be VPN-only), recipes, resume, step-ca, photos.
+   → booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, **pwnagotchi** (⚠️ should be VPN-only), recipes, resume, step-ca, photos.
 
 3. **What env vars do I need to deploy the full stack from scratch?**
    → CF_API_TOKEN (traefik), WG_PRIVATE_KEY (arr-stack), DISCORD_WEBHOOK (monitoring, watchdog), GRAFANA_PASSWORD + PVE_PASSWORD (monitoring), VAULTWARDEN_ADMIN_TOKEN + SMTP_USER + SMTP_PASSWORD (vaultwarden), ANTHROPIC_API_KEY (alertmind), CLUSTER_VIP + CONTROLPLANE_IPS + WORKER_IPS (K8s).
