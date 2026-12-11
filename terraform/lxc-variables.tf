@@ -429,9 +429,9 @@ variable "photos_vmid" {
 }
 
 variable "photos_ip" {
-  description = "Static IP for the photos LXC"
+  description = "Static IP for the photos LXC (moved from .45 2026-10-29: DHCP IP conflict)"
   type        = string
-  default     = "192.168.86.45"
+  default     = "192.168.86.65"
 }
 
 variable "photos_root_password" {

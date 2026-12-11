@@ -12,4 +12,4 @@ http:
     photos:
       loadBalancer:
         servers:
-          - url: "http://192.168.86.45:80"
+          - url: "http://192.168.86.65:80"

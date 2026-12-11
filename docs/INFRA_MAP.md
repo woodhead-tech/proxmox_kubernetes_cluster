@@ -35,7 +35,7 @@ Generated: 2026-06-08 from commit `2116a6a`
 | openclaw | 192.168.86.26 | — | **ungrouped** | OpenClaw AI agent | no |
 | sdr-scanner | 192.168.86.32 | — | **ungrouped** | Trunk Recorder + rdio-scanner (SNO911 P25) | no |
 | vaultwarden | 192.168.86.43 | — | **ungrouped** | Password manager (Bitwarden-compatible) | no |
-| photos | 192.168.86.45 | — | **ungrouped** | Graduation photos upload app | no |
+| photos | 192.168.86.65 | — | **ungrouped** | Graduation photos upload app | no |
 | piboard | 192.168.86.131 | — | standalone Pi | Waveshare 5" dashboard | no |
 | klipper-ender5pro | 192.168.86.136 | — | standalone Pi | Ender 5 Pro (MainsailOS) | no |
 | klipper-ender3 | 192.168.86.138 | — | standalone Pi | Ender 3 (MainsailOS) | no |
@@ -196,7 +196,7 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | v2mom.woodhead.tech | 192.168.86.25:8087 | yes | v2mom.yml |
 | vault.woodhead.tech | 192.168.86.43:80 | yes (/admin only) | vaultwarden.yml |
 | whisparr.woodhead.tech | 192.168.86.22:6969 | yes | arr-stack.yml |
-| photos.woodhead.tech | 192.168.86.45:80 | **no** | photos.yml |
+| photos.woodhead.tech | 192.168.86.65:80 | **no** | photos.yml |
 
 **Publicly accessible (no Authentik):** alert, booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
 

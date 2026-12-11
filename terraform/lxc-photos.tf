@@ -65,6 +65,13 @@ resource "proxmox_virtual_environment_container" "photos" {
   lifecycle {
     ignore_changes = [
       initialization[0].dns[0].domain,
+      # This LXC was built out-of-band and imported into state (2026-10-29). The provider can't
+      # read these back on import, and the live container already matches the config
+      # (unprivileged, debian-12 template, root keys), so ignoring them stops a bogus
+      # "must be replaced" (destroy + recreate) plan.
+      unprivileged,
+      operating_system,
+      initialization[0].user_account,
     ]
   }
 }
