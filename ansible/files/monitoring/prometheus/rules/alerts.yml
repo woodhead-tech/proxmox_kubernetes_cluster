@@ -20,7 +20,7 @@ groups:
           severity: critical
         annotations:
           summary: "Keystone container down: landing page nginx not responding"
-          description: "Direct probe to landing page container (192.168.86.51:8083) has been failing for 1 minute. monitoring-stack LXC or nginx container may be down."
+          description: "Direct probe to landing page container (192.168.86.51:8083) has been failing for 1 minute. static-sites LXC or nginx container may be down."
 
       # Keystone: end-to-end HTTPS probe failed 2+ min (cross-node, allow retransmit settling)
       - alert: KeystoneServiceDown

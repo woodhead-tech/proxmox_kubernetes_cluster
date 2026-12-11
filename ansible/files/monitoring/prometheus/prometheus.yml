@@ -81,9 +81,9 @@ scrape_configs:
       # - targets: ["192.168.86.45:9100"]
         # labels:
           # instance: "hermes"
-      - targets: ["192.168.86.48:9100"]
-        labels:
-          instance: "claude-code"
+      # - targets: ["192.168.86.48:9100"]  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
+        # labels:
+          # instance: "claude-code"
       - targets: ["192.168.86.51:9100"]
         labels:
           instance: "static-sites"
@@ -123,9 +123,9 @@ scrape_configs:
   # pointing at one fixed host silently collected nothing -- osd.0 sat down 6 days unnoticed.
   - job_name: "ceph"
     static_configs:
+      # No static instance label: two targets sharing (job, instance) collide on `up` and scrape_*
+      # series. Each mgr keeps its own <ip>:9283 instance.
       - targets: ["192.168.86.29:9283", "192.168.86.30:9283"]
-        labels:
-          instance: "ceph"
 
   # ===== Traefik =====
 
@@ -357,6 +357,23 @@ scrape_configs:
           - 192.168.86.52    # hermes
           - 192.168.86.48    # claude-code
           - 192.168.86.51    # static-sites
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # TLS certificate expiry probes (feeds InfraCertExpiringSoon / InfraCertExpired).
+  # K8s API only: Talos apid (:50000) requires client certs, so a plain TLS probe cannot read it.
+  - job_name: "blackbox-tls-cert"
+    metrics_path: /probe
+    params:
+      module: [tls_connect]
+    static_configs:
+      - targets:
+          - 192.168.86.100:6443   # K8s API VIP
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
