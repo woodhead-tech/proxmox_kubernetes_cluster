@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ACTION="${1:?Usage: $0 push|pull|check}"
-VAULTWARDEN_URL="${VAULTWARDEN_URL:-https://vaultwarden.woodhead.tech}"
+VAULTWARDEN_URL="${VAULTWARDEN_URL:-https://vault.woodhead.tech}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -24,7 +24,8 @@ KUBECONFIG_ITEM_ID="0215de5d-228d-480e-8b94-135b55dfe076"
 
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 
-bw config server "$VAULTWARDEN_URL" > /dev/null 2>&1
+# Errors when already logged in (set -e would exit silently); existing server config is fine then
+bw config server "$VAULTWARDEN_URL" > /dev/null 2>&1 || true
 
 case "$ACTION" in
 push)

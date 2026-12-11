@@ -444,12 +444,12 @@ recover-k8s: ## Re-bootstrap cluster after cert mismatch (resets all Talos VMs v
 certs-push: ## Push talosconfig + kubeconfig to Vaultwarden (requires BW_SESSION; vaultwarden LXC must be running at 192.168.86.43)
 	@[ -n "$(BW_SESSION)" ] || (echo "ERROR: Run: export BW_SESSION=\$$(bw unlock --raw)"; exit 1)
 	chmod +x $(SCRIPTS_DIR)/certs-vault.sh
-	BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh push
+	@BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh push
 
 certs-pull: ## Pull talosconfig + kubeconfig from Vaultwarden into talos/_out/ (requires BW_SESSION; vaultwarden LXC must be running at 192.168.86.43)
 	@[ -n "$(BW_SESSION)" ] || (echo "ERROR: Run: export BW_SESSION=\$$(bw unlock --raw)"; exit 1)
 	chmod +x $(SCRIPTS_DIR)/certs-vault.sh
-	BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh pull
+	@BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh pull
 	@echo "Certs restored to $(TALOS_OUT)/. Verify with: make certs-check"
 
 certs-check: ## Verify talosctl + kubectl connectivity using certs in talos/_out/
