@@ -160,11 +160,13 @@ node-exporter: ## Install prometheus-node-exporter on all LXC containers and hot
 		'curl -s -o /dev/null -w "Prometheus reload: %{http_code}\n" -X POST http://localhost:9090/-/reload'
 
 monitoring: ## Deploy monitoring stack (Prometheus, Grafana, Alertmanager, Dexcom) into its LXC
-	@# Usage: make monitoring DISCORD_WEBHOOK=https://... GRAFANA_PASSWORD=... PVE_USER=monitoring@pve PVE_TOKEN_NAME=prometheus PVE_TOKEN_VALUE=...
+	@# Usage: make monitoring [DISCORD_WEBHOOK=https://...] GRAFANA_PASSWORD=... PVE_USER=monitoring@pve PVE_TOKEN_NAME=prometheus PVE_TOKEN_VALUE=...
 	@# Dexcom: make monitoring DEXCOM_USERNAME=user DEXCOM_PASSWORD=pass HA_GLUCOSE_WEBHOOK=http://192.168.86.41:8123/api/webhook/<id>
 	@# Gutgrinda: make monitoring HA_TOKEN=<long-lived-token>  (writes /etc/prometheus/ha_token for HA scrape)
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-monitoring.yml \
-		$(if $(DISCORD_WEBHOOK),--extra-vars "discord_webhook=$(DISCORD_WEBHOOK)") \
+	@# DISCORD_WEBHOOK is passed via the environment (never on the command line, so make
+	@# does not echo it): taken from the make var / env if set, else Vaultwarden (needs BW_SESSION).
+	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-monitoring.yml \
 		$(if $(GRAFANA_PASSWORD),--extra-vars "grafana_password=$(GRAFANA_PASSWORD)") \
 		$(if $(PVE_USER),--extra-vars "pve_user=$(PVE_USER) pve_token_name=$(PVE_TOKEN_NAME) pve_token_value=$(PVE_TOKEN_VALUE)") \
 		$(if $(DEXCOM_USERNAME),--extra-vars "dexcom_username=$(DEXCOM_USERNAME) dexcom_password=$(DEXCOM_PASSWORD)") \

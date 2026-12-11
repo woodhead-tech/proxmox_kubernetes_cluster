@@ -1,0 +1,112 @@
+# alertmanager.yml.j2 - Alert routing configuration (rendered by setup-monitoring.yml)
+#
+# Delivery design: Discord is the PRIMARY path and has no dependency on
+# alertmind, Anthropic or Twilio. alertmind (AI triage) is an additive side
+# route (continue: true), so its failure can never swallow a notification.
+#
+# The webhook is rendered from the discord_webhook var (env DISCORD_WEBHOOK,
+# sourced from Vaultwarden by `make monitoring`) and the playbook refuses to
+# deploy without it, so a redeploy can no longer silently route to "null".
+#
+# Alert severity routing:
+#   critical: Discord, 1h repeat
+#   warning:  Discord, 4h repeat
+#   info:     silenced (dashboard only)
+#
+# NOTE: no Alertmanager Go-template syntax (dotted label lookups in double
+# braces) here on purpose - this file is Jinja-rendered, so wrap any custom
+# Discord message in a raw block.
+
+global:
+  resolve_timeout: 5m
+
+# --- Routing ---
+route:
+  # Group alerts by name and instance to avoid notification spam
+  group_by: ["alertname", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  # Default is Discord so any alert without a matching route is still delivered
+  receiver: "discord"
+
+  routes:
+    # alertmind: AI triage side channel. continue:true keeps evaluating the
+    # routes below, so Discord still fires if alertmind (or its Anthropic /
+    # Twilio dependencies) is broken.
+    - match_re:
+        severity: "warning|critical"
+      receiver: "alertmind"
+      continue: true
+
+{% if ha_glucose_webhook %}
+    # Glucose alerts: SMS + Alexa + Discord (receiver defined below)
+    - match:
+        channel: glucose
+      receiver: "glucose-alerts"
+      group_wait: 0s
+      repeat_interval: 15m
+      routes:
+        - match:
+            severity: critical
+          receiver: "glucose-alerts"
+          repeat_interval: 15m
+        - match:
+            severity: warning
+          receiver: "glucose-alerts"
+          repeat_interval: 30m
+
+{% endif %}
+    # Critical alerts: more frequent repeat
+    - match:
+        severity: critical
+      receiver: "discord"
+      repeat_interval: 1h
+
+    # Warning alerts: default repeat (4h)
+    - match:
+        severity: warning
+      receiver: "discord"
+
+    # Info alerts: no notification (visible in Grafana/Alertmanager UI only)
+    - match:
+        severity: info
+      receiver: "null"
+
+# --- Receivers ---
+receivers:
+  # Null receiver (swallows alerts - only used for severity=info)
+  - name: "null"
+
+  # Primary notification path
+  - name: "discord"
+    discord_configs:
+      - webhook_url: "{{ discord_webhook }}"
+        send_resolved: true
+
+  # alertmind: AI-powered triage webhook (best-effort, additive)
+  - name: "alertmind"
+    webhook_configs:
+      - url: "http://alertmind:8080/webhook"
+        send_resolved: true
+{% if ha_glucose_webhook %}
+
+  - name: "glucose-alerts"
+    discord_configs:
+      - webhook_url: "{{ discord_webhook }}"
+        send_resolved: true
+    webhook_configs:
+      - url: "http://twilio-relay:9667"
+        send_resolved: true
+      - url: "{{ ha_glucose_webhook }}"
+        send_resolved: true
+{% endif %}
+
+# --- Inhibition Rules ---
+# Suppress warning alerts when a critical alert fires for the same instance
+inhibit_rules:
+  - source_match:
+      severity: "critical"
+    target_match:
+      severity: "warning"
+    equal: ["alertname", "instance"]

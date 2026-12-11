@@ -45,7 +45,9 @@
 
     # Optional: set via --extra-vars
     grafana_password: "admin"
-    discord_webhook: ""
+    # Sourced from env DISCORD_WEBHOOK (make monitoring pulls it from Vaultwarden);
+    # --extra-vars still overrides. Env avoids leaking it into make/ps output.
+    discord_webhook: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
     # PVE Exporter credentials (set via --extra-vars)
     pve_user: ""
     pve_token_name: ""
@@ -58,6 +60,18 @@
     ha_glucose_webhook: ""
     # Home Assistant long-lived token for Prometheus scrape (set via --extra-vars)
     ha_token: ""
+
+  pre_tasks:
+    - name: Require a Discord webhook (alerts must have a primary delivery path)
+      ansible.builtin.assert:
+        that:
+          - discord_webhook | length > 0
+          - discord_webhook is match('^https://(ptb\\.|canary\\.)?discord(app)?\\.com/api/webhooks/')
+        fail_msg: >-
+          discord_webhook is empty or malformed. Run via 'make monitoring' with
+          BW_SESSION set (reads Vaultwarden), or export DISCORD_WEBHOOK.
+        quiet: true
+      no_log: true
 
   tasks:
     # --- System Setup ---
@@ -201,13 +215,17 @@
         mode: "0644"
       notify: Restart monitoring stack
 
-    - name: Copy Alertmanager config
-      ansible.builtin.copy:
-        src: "{{ alertmanager_src }}/alertmanager.yml"
+    # Rendered from a template (not copied + patched) so the Discord receiver is
+    # always present and a redeploy can never silently revert routing to "null".
+    # 0600 because the rendered file embeds the webhook secret.
+    - name: Render Alertmanager config
+      ansible.builtin.template:
+        src: "{{ alertmanager_src }}/alertmanager.yml.j2"
         dest: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
         owner: "{{ mon_user }}"
         group: "{{ mon_user }}"
-        mode: "0644"
+        mode: "0600"
+      no_log: true
       notify: Restart monitoring stack
 
     - name: Copy Blackbox exporter config
@@ -287,6 +305,7 @@
         owner: "{{ mon_user }}"
         group: "{{ mon_user }}"
         mode: "0600"
+        force: false  # never clobber real creds with REPLACE_ME on redeploy
       when: pve_user == "" or pve_token_name == "" or pve_token_value == ""
 
     # HA long-lived token -- used by Prometheus to scrape /api/prometheus.
@@ -392,6 +411,7 @@
         owner: "{{ mon_user }}"
         group: "{{ mon_user }}"
         mode: "0600"
+        force: false  # never clobber real creds with REPLACE_ME on redeploy
       when: dexcom_username == "" or dexcom_password == ""
 
     - name: Create placeholder Twilio environment file
@@ -409,65 +429,6 @@
         group: "{{ mon_user }}"
         mode: "0600"
         force: false
-
-    # When Discord webhook is provided, activate the discord receiver and route
-    - name: Add Discord receiver to Alertmanager config
-      ansible.builtin.blockinfile:
-        path: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
-        marker: "# {mark} DISCORD RECEIVER"
-        insertafter: '- name: "null"'
-        block: |2
-            - name: "discord"
-              discord_configs:
-                - webhook_url: "{{ discord_webhook }}"
-                  send_resolved: true
-      when: discord_webhook != ""
-      notify: Restart monitoring stack
-
-    - name: Route default alerts to Discord
-      ansible.builtin.replace:
-        path: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
-        regexp: 'receiver: "null"(\n\n  routes:)'
-        replace: 'receiver: "discord"\1'
-      when: discord_webhook != ""
-      notify: Restart monitoring stack
-
-    - name: Route critical alerts to Discord
-      ansible.builtin.replace:
-        path: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
-        regexp: '(severity: critical\n\s+receiver: )"null"(\n\s+repeat_interval: 1h)'
-        replace: '\1"discord"\2'
-      when: discord_webhook != ""
-      notify: Restart monitoring stack
-
-    # When glucose webhooks are provided, activate glucose-alerts receiver
-    - name: Add glucose-alerts receiver to Alertmanager config
-      ansible.builtin.blockinfile:
-        path: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
-        marker: "# {mark} GLUCOSE RECEIVER"
-        insertafter: '- name: "null"'
-        block: |2
-            - name: "glucose-alerts"
-              discord_configs:
-                - webhook_url: "{{ discord_webhook }}"
-                  send_resolved: true
-              webhook_configs:
-                - url: "http://twilio-relay:9667"
-                  send_resolved: true
-                - url: "{{ ha_glucose_webhook }}"
-                  send_resolved: true
-      when: discord_webhook != "" and ha_glucose_webhook != ""
-      notify: Restart monitoring stack
-
-    - name: Route glucose alerts to glucose-alerts receiver
-      ansible.builtin.replace:
-        path: "{{ mon_base_dir }}/alertmanager/config/alertmanager.yml"
-        regexp: '(channel: glucose\n\s+receiver: )"null"'
-        replace: '\1"glucose-alerts"'
-      when: discord_webhook != "" and ha_glucose_webhook != ""
-      notify: Restart monitoring stack
-
-
 
     # --- Start Stack ---
     - name: Pull latest images
