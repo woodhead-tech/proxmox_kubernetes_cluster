@@ -234,7 +234,7 @@ scrape_configs:
           # - http://192.168.86.35:3000     # AdGuard Home  # DISABLED 2026-11-24: LXC 221 runs dnsmasq, no AdGuard UI
           - http://192.168.86.41:8123     # Home Assistant
           - http://192.168.86.52:9119     # Hermes dashboard
-          - http://192.168.86.48:7681     # Claude Code ttyd
+          # - http://192.168.86.48:7681     # Claude Code ttyd  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - http://192.168.86.51:8083     # Landing page container (static-sites)
           # - http://192.168.86.131:8080    # Piboard  # DISABLED 2026-11-24: piboard Pi offline
           # - http://192.168.86.136:80      # Klipper Ender 5 Pro (Mainsail)  # DISABLED 2026-11-24: ender5pro Pi offline
@@ -355,7 +355,7 @@ scrape_configs:
           - 192.168.86.36    # step-ca
           - 192.168.86.39    # wireguard
           - 192.168.86.52    # hermes
-          - 192.168.86.48    # claude-code
+          # - 192.168.86.48    # claude-code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - 192.168.86.51    # static-sites
     relabel_configs:
       - source_labels: [__address__]
