@@ -91,10 +91,10 @@ and resource allocation.
             |   | :3000    |   +----------+   +----------+
             |   | :9093    |
             |   | -> Discord|   +-----------+   +-----------+
-            |   | + Dexcom  |   | WireGuard |   | Libby     |
-            |   |   glucose |   | LXC 208   |   | Alert     |
-            |   +----------+   | .39       |   | LXC 209   |
-            |                  | UDP:51820 |   | .27 :80   |
+            |   | + Dexcom  |   | WireGuard |   |           |
+            |   |   glucose |   | LXC 208   |   |           |
+            |   +----------+   | .39       |   |           |
+            |                  | UDP:51820 |   |           |
             |                  +-----------+   +-----------+
             |
             |   +----------+
@@ -140,7 +140,6 @@ and resource allocation.
     |  nas.*        +---> 192.168.86.40:443
     |  home.*       +---> 192.168.86.41:8123
     |  claw.*       +---> 192.168.86.26:18789
-    |  alert.*      +---> 192.168.86.27:80
     |  auth.*       +---> 192.168.86.28:9091
     |  grafana.*    +---> 192.168.86.25:3000
     |  prometheus.* +---> 192.168.86.25:9090
@@ -173,7 +172,6 @@ and resource allocation.
 | 192.168.86.24      | (free)           | --     | --    | was jellyfin (decommissioned)       |
 | 192.168.86.25      | monitoring       | LXC    | 205   | Prometheus, Grafana, Alertmanager, Healer (auto-remediation) |
 | 192.168.86.26      | (free)           | --     | --    | was openclaw (decommissioned)       |
-| 192.168.86.27      | libby-alert      | LXC    | 209   | Libby life alert QR site + alerts   |
 | 192.168.86.28      | authentik        | LXC    | 207   | Identity provider (Authentik SSO, OIDC)    |
 | 192.168.86.33      | kanboard         | LXC    | 211   | Kanboard task queue                 |
 | 192.168.86.34      | mailserver       | LXC    | 212   | Mailcow email (woodhead.tech)       |
@@ -436,7 +434,6 @@ in parallel after the host is ready.
 | auto  | OpenClaw LXC         | 206   | --     | Starts on boot, AI agent framework          |
 | auto  | Authentik LXC        | 207   | --     | Starts on boot, SSO gateway                 |
 | auto  | WireGuard LXC        | 208   | --     | Starts on boot, VPN tunnel                  |
-| auto  | Libby Alert LXC      | 209   | --     | Starts on boot, Go web app + alert service  |
 | auto  | SDR Scanner LXC      | 210   | --     | Starts on boot, privileged, RTL-SDR USB     |
 | auto  | Kanboard LXC         | 211   | --     | Starts on boot, task queue for ClawBot      |
 | auto  | Mailserver LXC       | 212   | --     | Starts on boot, Mailcow email stack         |
@@ -523,7 +520,6 @@ in parallel after the host is ready.
 | OpenClaw LXC      | 2     | 2048     | --       | AI agent gateway + CLI          |
 | Authentik LXC     | 2     | 2048     | --       | Identity provider (Postgres + Redis + server + worker)|
 | WireGuard LXC     | 1     | 256      | --       | Kernel WireGuard, privileged LXC|
-| Libby Alert LXC   | 1     | 512      | --       | Docker: Go web server, SMS/Discord alerts|
 | SDR Scanner LXC   | 2     | 2048     | --       | Trunk Recorder + rdio-scanner, privileged (USB) |
 | Kanboard LXC      | 1     | 512      | --       | PHP + SQLite (lightweight)      |
 | Mailserver LXC    | 2     | 3072     | --       | Mailcow stack (Postfix, Dovecot, Rspamd, MariaDB) |
@@ -547,7 +543,6 @@ in parallel after the host is ready.
 | OpenClaw LXC      | 20 GB  | local-lvm   | --        | Source build + Docker images + workspace |
 | Authentik LXC     | 8 GB   | local-lvm   | --        | Docker + Postgres data + media + certs   |
 | WireGuard LXC     | 2 GB   | local-lvm   | --        | WireGuard tools + configs                |
-| Libby Alert LXC   | 8 GB   | local-lvm   | --        | Docker + Go binary + config              |
 | SDR Scanner LXC   | 20 GB  | local-lvm   | --        | Docker + recordings + Trunk Recorder |
 | Kanboard LXC      | 5 GB   | local-lvm   | --        | Docker + SQLite DB + attachments |
 | Mailserver LXC    | 20 GB  | local-lvm   | --        | Docker + Mailcow + mailbox storage |
@@ -611,7 +606,7 @@ consume no CPU regardless of weight.
 | ARR, Plex, Jellyfin | LXC | 1024 | Normal |
 | Monitoring, OpenClaw | LXC | 800 | Low |
 | Home Assistant | VM | 800 | Low |
-| Recipe Site, WireGuard, Libby Alert | LXC | 512 | Minimal |
+| Recipe Site, WireGuard | LXC | 512 | Minimal |
 
 **Per-node overcommit ratios:**
 
@@ -636,7 +631,6 @@ consume no CPU regardless of weight.
 | `proxmox_virtual_environment_container.openclaw`  | lxc-openclaw.tf             | LXC  | 206 |
 | `proxmox_virtual_environment_container.authelia`  | lxc-authelia.tf (authentik stack) | LXC  | 207 |
 | `proxmox_virtual_environment_container.wireguard` | lxc-wireguard.tf            | LXC  | 208 |
-| `proxmox_virtual_environment_container.libby_alert`| lxc-libby-alert.tf         | LXC  | 209 |
 | `proxmox_virtual_environment_container.sdr`       | lxc-sdr.tf                  | LXC  | 210 |
 | `proxmox_virtual_environment_container.kanboard`  | lxc-kanboard.tf             | LXC  | 211 |
 | `proxmox_virtual_environment_container.mailserver` | lxc-mailserver.tf          | LXC  | 212 |
@@ -659,7 +653,7 @@ consume no CPU regardless of weight.
 - `vm-homeassistant-variables.tf` -- HAOS image URL, sizing
 
 **Terraform state notes:**
-- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, libby_alert, sdr, zigbee2mqtt, claude_os, pwnagotchi, ollama, lxc_ssh_fix.
+- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, sdr, zigbee2mqtt, claude_os, pwnagotchi, ollama, lxc_ssh_fix.
 - Not in state (VM disk import hangs): truenas (300), homeassistant (301), controlplane (400), K8s workers (410–412). Use `-target` for LXC-only applies.
 - Not in state (deployed manually or pre-terraform): arr (202), plex (203), jellyfin (204), monitoring (205), openclaw (206), kanboard (211), mailserver (212), pxe (213).
 
@@ -695,7 +689,7 @@ Certificates are wildcard (`*.woodhead.tech`) via Let's Encrypt DNS-01.
 | prometheus.woodhead.tech| 192.168.86.25       | 9090  | monitoring.yml        | Active (Authentik SSO) |
 | alertmanager.woodhead.tech| 192.168.86.25     | 9093  | monitoring.yml        | Active (Authentik SSO) |
 | claw.woodhead.tech     | 192.168.86.26        | 18789 | openclaw.yml          | Active    |
-| alert.woodhead.tech    | 192.168.86.27        | 80    | libby-alert.yml       | Active    |
+| alert.woodhead.tech    | --                   | --    | disabled/libby-alert.yml | Decommissioned 2026-12-10 |
 | auth.woodhead.tech     | 192.168.86.28        | 9000  | authentik.yml         | Active    |
 | ender5.woodhead.tech   | 192.168.86.136       | 80    | klipper.yml           | Active    |
 | ender3.woodhead.tech   | 192.168.86.138       | 80    | klipper.yml           | Active    |
@@ -1005,7 +999,7 @@ Services are organized into logical groups that can be started and stopped as a 
 | `core` | 200 (traefik), 208 (wireguard) | ~512MB | Yes | Stop refused |
 | `storage` | 300 (truenas) | ~16GB | Yes | Stop refused; required by `media` |
 | `security` | 207 (authentik) | ~2GB | No | Required by `media`, `apps` |
-| `home` | 301 (homeassistant), 214 (zigbee2mqtt), 209 (libby-alert) | ~2.7GB | No | |
+| `home` | 301 (homeassistant), 214 (zigbee2mqtt) | ~2.7GB | No | |
 | `media` | 202 (arr-stack), 203 (plex), 204 (jellyfin) | ~8GB | No | Depends on `core`, `storage` |
 | `observability` | 205 (monitoring) | ~4GB | No | Includes healer auto-remediation service |
 | `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os), 220 (claude-code), 224 (hermes), 225 (tv-kiosk) | ~18GB | No | |

@@ -26,7 +26,7 @@ CHECKS=(
     "check-corosync"
     "check-arp"
     "check-nfs"
-    "check-klipper"
+    # "check-klipper"  # DISABLED 2026-12-10: Klipper alerts muted (printers offline)
     "check-etcd"
 )
 

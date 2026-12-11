@@ -95,7 +95,6 @@ plan-lxc: ## Preview LXC container changes only
 		-target=proxmox_virtual_environment_container.openclaw \
 		-target=proxmox_virtual_environment_container.authelia \
 		-target=proxmox_virtual_environment_container.wireguard \
-		-target=proxmox_virtual_environment_container.libby_alert \
 		-target=proxmox_virtual_environment_container.kanboard \
 		-target=proxmox_virtual_environment_container.mailserver \
 		-target=proxmox_virtual_environment_container.pxe \
@@ -116,7 +115,6 @@ apply-lxc: ## Create/update LXC containers only
 		-target=proxmox_virtual_environment_container.openclaw \
 		-target=proxmox_virtual_environment_container.authelia \
 		-target=proxmox_virtual_environment_container.wireguard \
-		-target=proxmox_virtual_environment_container.libby_alert \
 		-target=proxmox_virtual_environment_container.kanboard \
 		-target=proxmox_virtual_environment_container.mailserver \
 		-target=proxmox_virtual_environment_container.pxe \

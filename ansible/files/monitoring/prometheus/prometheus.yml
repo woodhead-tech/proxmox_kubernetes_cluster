@@ -52,9 +52,10 @@ scrape_configs:
       - targets: ["192.168.86.23:9100"]
         labels:
           instance: "plex-server"
-      - targets: ["192.168.86.27:9100"]
-        labels:
-          instance: "libby-alert"
+      # DISABLED 2026-12-10: libby-alert alerts muted at Brandon's request
+      # - targets: ["192.168.86.27:9100"]
+        # labels:
+          # instance: "libby-alert"
       - targets: ["192.168.86.28:9100"]
         labels:
           instance: "authentik"
@@ -209,7 +210,7 @@ scrape_configs:
           - http://192.168.86.22:8080     # SABnzbd (via gluetun)
           - http://192.168.86.23:32400/web/index.html    # Plex (root returns 401, use /web/index.html)
           - http://192.168.86.25:3000     # Grafana
-          - http://192.168.86.27:8080/health  # Libby Alert
+          # - http://192.168.86.27:8080/health  # Libby Alert  # DISABLED 2026-12-10: alerts muted
           - http://192.168.86.33:8000     # Kanboard
           - http://192.168.86.41:8123     # Home Assistant
           - http://192.168.86.45:9119     # Hermes dashboard
@@ -234,7 +235,7 @@ scrape_configs:
     static_configs:
       - targets:
           - https://resume.woodhead.tech   # Resume site (public, no auth)
-          - https://alert.woodhead.tech/health  # Libby Alert health endpoint
+          # - https://alert.woodhead.tech/health  # Libby Alert health endpoint  # DISABLED 2026-12-10: alerts muted
           - https://scanner.woodhead.tech  # SDR scanner
     relabel_configs:
       - source_labels: [__address__]
@@ -326,7 +327,7 @@ scrape_configs:
           - 192.168.86.22    # arr-stack
           - 192.168.86.23    # plex
           - 192.168.86.25    # monitoring-stack
-          - 192.168.86.27    # libby-alert
+          # - 192.168.86.27    # libby-alert  # DISABLED 2026-12-10: alerts muted
           - 192.168.86.28    # authentik
           - 192.168.86.33    # kanboard
           - 192.168.86.34    # mailserver

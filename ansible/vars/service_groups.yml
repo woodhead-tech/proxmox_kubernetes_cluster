@@ -47,7 +47,8 @@ service_groups:
     description: "Smart home automation"
     members:
       - { vmid: 301, name: homeassistant, type: vm }
-      - { vmid: 209, name: libby-alert, type: lxc }
+      # DECOMMISSIONED 2026-12-10 (backup: pbs-tc3 ct/209); to redeploy: see terraform/lxc-libby-alert.tf.disabled, ansible/files/traefik/disabled/, `make libby-alert`
+      # - { vmid: 209, name: libby-alert, type: lxc }
 
   media:
     description: "ARR stack, Plex"

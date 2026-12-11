@@ -17,7 +17,6 @@ ISP Modem/ONT
     |       +-- ARR Stack LXC (192.168.86.22) -- Sonarr, Radarr, Prowlarr, etc.
     |       +-- Monitoring LXC (192.168.86.25) -- Prometheus, Grafana, Alertmanager
     |       +-- OpenClaw LXC (192.168.86.26) -- AI agent gateway
-    |       +-- Libby Alert LXC (192.168.86.27) -- life alert QR site + SMS/Discord
     |       +-- Authentik LXC (192.168.86.28) -- identity provider (SSO, OIDC, forwardAuth)
     |       +-- SDR Scanner LXC (192.168.86.32) -- Trunk Recorder + rdio-scanner
     |       +-- Kanboard LXC (192.168.86.33) -- project management
@@ -124,7 +123,7 @@ make harden
 | `openclaw`          | 3     | Deploy OpenClaw AI agent framework             |
 | `authelia`          | 3     | Deploy Authelia SSO gateway (requires password)|
 | `wireguard`         | 3     | Deploy WireGuard VPN tunnel for remote access  |
-| `libby-alert`       | 3     | Deploy Libby life alert site (requires Twilio + Discord creds)|
+| `libby-alert`       | 3     | Deploy Libby life alert site (DECOMMISSIONED; see docs-site/docs/services/libby-alert.md)|
 | `kanboard`          | 3     | Deploy Kanboard project management              |
 | `mailserver`        | 3     | Deploy Mailcow email server (Mailgun relay)      |
 | `sdr`               | 3     | Deploy SDR scanner stack (Trunk Recorder)        |
@@ -174,7 +173,7 @@ make harden
 │   ├── lxc-openclaw.tf                  # OpenClaw AI agent LXC (Docker)
 │   ├── lxc-authelia.tf                  # Authentik identity provider LXC (Docker)
 │   ├── lxc-wireguard.tf                 # WireGuard VPN tunnel LXC
-│   ├── lxc-libby-alert.tf               # Libby life alert LXC (Docker)
+│   ├── lxc-libby-alert.tf.disabled      # Libby life alert LXC (decommissioned, kept for redeploy)
 │   ├── lxc-sdr.tf                       # SDR scanner LXC
 │   ├── lxc-kanboard.tf                  # Kanboard project management LXC
 │   ├── lxc-mailserver.tf                # Mailcow email server LXC
@@ -211,7 +210,7 @@ make harden
 │   │   ├── setup-openclaw.yml           # Deploy OpenClaw AI agent (Docker)
 │   │   ├── setup-authentik.yml          # Deploy Authentik identity provider (Docker)
 │   │   ├── setup-wireguard.yml          # Deploy WireGuard VPN tunnel
-│   │   ├── setup-libby-alert.yml        # Deploy Libby life alert site (Docker)
+│   │   ├── setup-libby-alert.yml        # Deploy Libby life alert site (decommissioned, kept for redeploy)
 │   │   ├── setup-kanboard.yml           # Deploy Kanboard
 │   │   ├── setup-sdr.yml               # Deploy SDR scanner
 │   │   ├── setup-mailserver.yml         # Deploy Mailcow email server
@@ -336,7 +335,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for full details, IP plan, and hardware c
 | OpenClaw         | LXC  | Ready       | `claw.woodhead.tech`       |
 | Authentik SSO    | LXC  | Ready       | `auth.woodhead.tech`       |
 | WireGuard VPN    | LXC  | Ready       | UDP 51820 (not HTTP)       |
-| Libby Alert      | LXC  | Ready       | `alert.woodhead.tech`      |
+| Libby Alert      | LXC  | Decommissioned 2026-12-10 | `alert.woodhead.tech` (redeploy: docs-site/docs/services/libby-alert.md) |
 | SDR Scanner      | LXC  | Ready       | `scanner.woodhead.tech`    |
 | Kanboard         | LXC  | Ready       | `tasks.woodhead.tech`      |
 | Email Server     | LXC  | Ready       | `mail.woodhead.tech`       |
