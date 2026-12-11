@@ -24,7 +24,6 @@ import json
 import logging
 import os
 import socket
-import struct
 import threading
 import time
 import urllib.request
@@ -139,8 +138,9 @@ def render():
 
     def metric(name, help_, typ, samples):
         out.append(f"# HELP {name} {help_}\n# TYPE {name} {typ}")
-        out.extend(f"{name}{{{','.join(f'{k}=\"{esc(v)}\"' for k, v in lbl.items())}}} {val}"
-                   for lbl, val in samples)
+        # omit the braces entirely for unlabelled series
+        out.extend(f"{name}{{{','.join(f'{k}=\"{esc(v)}\"' for k, v in lbl.items())}}} {val}" if lbl
+                   else f"{name} {val}" for lbl, val in samples)
 
     up, info, wired, uptime, chan, wan, wan_eth, led = ([] for _ in range(8))
     for ip, d in statuses.items():
@@ -177,6 +177,8 @@ def render():
     metric("nest_points_known", "Nest points currently tracked", "gauge", [({}, len(known))])
     metric("nest_discovery_last_success_timestamp_seconds", "Last completed LAN sweep", "gauge",
            [({}, STATE["discovery_ts"])])
+    metric("nest_discovery_ok", "1 if the last LAN discovery sweep succeeded", "gauge",
+           [({}, STATE["discovery_ok"])])
     metric("nest_loop_detector_enabled", "1 if the own-source-MAC loop detector is running", "gauge",
            [({"iface": LOOP_IFACE}, STATE["loop_enabled"])])
     metric("nest_lan_reflected_frames_total",
