@@ -1,13 +1,13 @@
 # harden-proxmox.yml - Security hardening for Proxmox hosts
 #
 # Applies baseline security to Proxmox nodes:
-#   - SSH key-only auth (disables password login)
+#   - SSH hardening now lives in harden-ssh.yml (drop-in; also covers LXCs)
 #   - fail2ban for brute-force protection
 #   - iptables rules to limit inbound traffic
 #   - Disables unnecessary services
 #
-# IMPORTANT: Make sure you have SSH key access BEFORE running this,
-# as it disables password-based SSH login.
+# Run harden-ssh.yml first (or `make harden`, which does both): it disables
+# password SSH login, so make sure key access works before running it.
 #
 # Usage: ansible-playbook playbooks/harden-proxmox.yml
 ---
@@ -20,21 +20,6 @@
     traefik_ip: "192.168.86.20"
 
   tasks:
-    # --- SSH Hardening ---
-    - name: Disable SSH password authentication
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^#?PasswordAuthentication"
-        line: "PasswordAuthentication no"
-      notify: Restart SSH
-
-    - name: Disable SSH root password login (key only)
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "^#?PermitRootLogin"
-        line: "PermitRootLogin prohibit-password"
-      notify: Restart SSH
-
     # --- fail2ban ---
     - name: Install fail2ban
       ansible.builtin.apt:
@@ -118,17 +103,12 @@
     - name: Hardening summary
       ansible.builtin.debug:
         msg:
-          - "SSH: key-only auth, password login disabled"
+          - "SSH: see harden-ssh.yml (key-only root, AEAD ciphers, SHA-2 ETM MACs)"
           - "fail2ban: protecting SSH (5 retries) and Proxmox UI (3 retries)"
           - "Firewall: enabled, inbound DROP by default"
           - "Allowed: SSH + PVE UI from {{ management_subnet }}, Ceph inter-node"
 
   handlers:
-    - name: Restart SSH
-      ansible.builtin.systemd:
-        name: sshd
-        state: restarted
-
     - name: Restart fail2ban
       ansible.builtin.systemd:
         name: fail2ban

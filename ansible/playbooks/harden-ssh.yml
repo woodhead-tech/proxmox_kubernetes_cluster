@@ -1,0 +1,127 @@
+# harden-ssh.yml - sshd crypto + auth hardening via drop-in
+#
+# Installs files/sshd/99-hardening.conf into /etc/ssh/sshd_config.d/ on the Proxmox
+# nodes, Traefik and all LXC containers:
+#   - root login by key only, password authentication off
+#   - AEAD ciphers only, SHA-2 ETM MACs only
+#
+# Rolled out by hand 2026-12-10 (encryption audit); this playbook makes it repeatable
+# so rebuilt LXCs pick it up. Raspberry Pis / workstations are intentionally excluded.
+#
+# Safety:
+#   - Aborts a host if root has no authorized_keys entry (lockout guard).
+#   - Validates the full config with `sshd -t` before reloading; on failure only what
+#     this run changed is rolled back (previous drop-in restored) and the play stops.
+#   - Reload (not restart); sshd re-execs for ~1s, so verification retries.
+#   - A stopped LXC (e.g. pwnagotchi) is unreachable and counts as a failure:
+#     start it first or use --limit '!pwnagotchi'.
+#
+# Usage:
+#   cd ansible && ansible-playbook playbooks/harden-ssh.yml --check --diff
+#   cd ansible && ansible-playbook playbooks/harden-ssh.yml
+#   cd ansible && ansible-playbook playbooks/harden-ssh.yml --limit '!pwnagotchi'
+---
+- name: Harden sshd (drop-in)
+  hosts: proxmox:traefik:lxc_services
+  become: true
+  gather_facts: false
+  serial: 2                  # small batches so a bad config can't take out everything
+  max_fail_percentage: 0     # any failure aborts remaining batches
+
+  vars:
+    sshd_dropin_src: "{{ playbook_dir }}/../files/sshd/99-hardening.conf"
+    sshd_dropin_dest: /etc/ssh/sshd_config.d/99-hardening.conf
+
+  tasks:
+    # Disabling passwords without a working key would lock us out.
+    - name: Lockout guard - root must have at least one authorized key
+      ansible.builtin.shell: grep -cvE '^(#|[[:space:]]*$)' /root/.ssh/authorized_keys
+      register: root_keys
+      changed_when: false
+      check_mode: false      # read-only, safe to run under --check
+      failed_when: (root_keys.stdout | default('0') | int) < 1
+
+    - name: Install and apply drop-in
+      block:
+        - name: Install sshd hardening drop-in
+          ansible.builtin.copy:
+            src: "{{ sshd_dropin_src }}"
+            dest: "{{ sshd_dropin_dest }}"
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true     # keep the previous drop-in so rescue can restore it
+          register: sshd_dropin
+
+        # The Include must be present or the drop-in is silently ignored.
+        - name: Confirm sshd_config includes sshd_config.d
+          ansible.builtin.command: grep -qE '^Include .*sshd_config\.d' /etc/ssh/sshd_config
+          changed_when: false
+          check_mode: false
+
+        - name: Validate full sshd configuration
+          ansible.builtin.command: sshd -t
+          changed_when: false
+          check_mode: false
+
+        - name: Reload sshd (only when the drop-in changed)
+          ansible.builtin.systemd:
+            name: ssh
+            state: reloaded
+          when: sshd_dropin is changed
+
+        # Case-insensitive: key/value casing differs across OpenSSH versions, and
+        # PermitRootLogin prohibit-password is reported as without-password on some.
+        # Includes ciphers/macs so a shadowing earlier *.conf is caught too.
+        - name: Verify effective settings (retry across the reload window)
+          ansible.builtin.shell: sshd -T | grep -iE '^(passwordauthentication|permitrootlogin|ciphers|macs) '
+          register: sshd_effective
+          retries: 6
+          delay: 2
+          until: sshd_effective.rc == 0
+          changed_when: false
+          when: not ansible_check_mode
+
+        - name: Assert hardening is in effect
+          ansible.builtin.assert:
+            that:
+              - "sshd_effective.stdout | lower is search('passwordauthentication no')"
+              - "sshd_effective.stdout | lower is search('permitrootlogin (without|prohibit)-password')"
+              - "sshd_effective.stdout | lower is search('ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com')"
+              - "sshd_effective.stdout | lower is search('macs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com')"
+            fail_msg: "sshd did not pick up the hardening drop-in"
+          when: not ansible_check_mode
+
+        # Verified good: the previous drop-in copy is no longer needed.
+        - name: Remove superseded drop-in backup
+          ansible.builtin.file:
+            path: "{{ sshd_dropin.backup_file }}"
+            state: absent
+          when: not ansible_check_mode and sshd_dropin.backup_file is defined
+
+      rescue:
+        # Roll back only what THIS run changed. If the copy itself failed (e.g. disk
+        # full) sshd_dropin is not "changed", so an existing hardened host is untouched.
+        - name: Restore previous drop-in after failure
+          ansible.builtin.copy:
+            src: "{{ sshd_dropin.backup_file }}"
+            dest: "{{ sshd_dropin_dest }}"
+            remote_src: true
+            mode: "0644"
+          when: sshd_dropin is defined and sshd_dropin is changed and sshd_dropin.backup_file is defined
+
+        - name: Remove newly created drop-in after failure
+          ansible.builtin.file:
+            path: "{{ sshd_dropin_dest }}"
+            state: absent
+          when: sshd_dropin is defined and sshd_dropin is changed and sshd_dropin.backup_file is not defined
+
+        - name: Reload sshd after rollback
+          ansible.builtin.systemd:
+            name: ssh
+            state: reloaded
+          when: sshd_dropin is defined and sshd_dropin is changed
+
+        - name: Fail host after rollback
+          ansible.builtin.fail:
+            msg: "sshd hardening failed on {{ inventory_hostname }}; drop-in removed"
