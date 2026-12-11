@@ -1,8 +1,7 @@
 # alertmanager.yml.j2 - Alert routing configuration (rendered by setup-monitoring.yml)
 #
-# Delivery design: Discord is the PRIMARY path and has no dependency on
-# alertmind, Anthropic or Twilio. alertmind (AI triage) is an additive side
-# route (continue: true), so its failure can never swallow a notification.
+# Delivery design: Discord is the primary (and only) notification path for
+# warning/critical alerts. alertmind (AI triage) was decommissioned 2026-12-11.
 #
 # The webhook is rendered from the discord_webhook var (env DISCORD_WEBHOOK,
 # sourced from Vaultwarden by `make monitoring`) and the playbook refuses to
@@ -31,14 +30,6 @@ route:
   receiver: "discord"
 
   routes:
-    # alertmind: AI triage side channel. continue:true keeps evaluating the
-    # routes below, so Discord still fires if alertmind (or its Anthropic /
-    # Twilio dependencies) is broken.
-    - match_re:
-        severity: "warning|critical"
-      receiver: "alertmind"
-      continue: true
-
 {% if ha_glucose_webhook %}
     # Glucose alerts: SMS + Alexa + Discord (receiver defined below)
     - match:
@@ -82,12 +73,6 @@ receivers:
   - name: "discord"
     discord_configs:
       - webhook_url: "{{ discord_webhook }}"
-        send_resolved: true
-
-  # alertmind: AI-powered triage webhook (best-effort, additive)
-  - name: "alertmind"
-    webhook_configs:
-      - url: "http://alertmind:8080/webhook"
         send_resolved: true
 {% if ha_glucose_webhook %}
 

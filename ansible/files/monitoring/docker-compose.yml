@@ -180,19 +180,6 @@ services:
     restart: unless-stopped
 
   # --- Docs Site: Docusaurus Static Site ---
-  # --- alertmind: AI-powered alert triage ---
-  # Receives Alertmanager webhooks, triages via Claude API, posts to Slack/Discord.
-  # Built from source on the LXC via multi-stage Dockerfile (Go -> scratch).
-  alertmind:
-    build:
-      context: /opt/monitoring/alertmind/build
-    container_name: alertmind
-    ports:
-      - "8086:8080"
-    env_file:
-      - alertmind.env
-    restart: unless-stopped
-
   # --- NUT Exporter: UPS Metrics ---
   # Queries NUT server on thinkcentre3 (192.168.86.31:3493) and exposes
   # UPS metrics (battery charge, load, runtime, voltage) for Prometheus.

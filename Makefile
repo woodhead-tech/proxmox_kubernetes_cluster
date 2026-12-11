@@ -31,7 +31,7 @@
         patch-proxmox patch-lxc patch-docker patch-docker-monday patch-docker-tuesday \
         patch-docker-wednesday patch-docker-thursday patch-docker-friday \
         patch-pi upgrade-plex destroy clean help \
-        docs-build docs-dev resume-build consulting-build consulting alertmind booth \
+        docs-build docs-dev resume-build consulting-build consulting booth \
         group-status group-start group-stop watchdog
 
 TERRAFORM_DIR := terraform
@@ -329,21 +329,6 @@ watchdog: ## Deploy homelab watchdog (DISCORD_WEBHOOK=)
 	fi
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-watchdog.yml \
 		--extra-vars "discord_webhook=$(DISCORD_WEBHOOK)"
-
-alertmind: ## Deploy alertmind AI alert triage — NOT included in 'make monitoring'; must be run separately (ANTHROPIC_API_KEY= DISCORD_WEBHOOK= SLACK_WEBHOOK= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= WHATSAPP_FROM= WHATSAPP_TO=)
-	@if [ -z "$(ANTHROPIC_API_KEY)" ]; then \
-		echo "Error: ANTHROPIC_API_KEY is required"; \
-		echo "Usage: make alertmind ANTHROPIC_API_KEY=sk-ant-... DISCORD_WEBHOOK=https://..."; \
-		exit 1; \
-	fi
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-alertmind.yml \
-		--extra-vars "anthropic_api_key=$(ANTHROPIC_API_KEY)" \
-		$(if $(DISCORD_WEBHOOK),--extra-vars "discord_webhook_url=$(DISCORD_WEBHOOK)") \
-		$(if $(SLACK_WEBHOOK),--extra-vars "slack_webhook_url=$(SLACK_WEBHOOK)") \
-		$(if $(TWILIO_ACCOUNT_SID),--extra-vars "twilio_account_sid=$(TWILIO_ACCOUNT_SID)") \
-		$(if $(TWILIO_AUTH_TOKEN),--extra-vars "twilio_auth_token=$(TWILIO_AUTH_TOKEN)") \
-		$(if $(WHATSAPP_FROM),--extra-vars "whatsapp_from=$(WHATSAPP_FROM)") \
-		$(if $(WHATSAPP_TO),--extra-vars "whatsapp_to=$(WHATSAPP_TO)")
 
 booth: ## Deploy photo booth server to monitoring LXC at booth.woodhead.tech (GEMINI_API_KEY= optional)
 	@echo "==> Syncing booth source to monitoring LXC..."

@@ -695,7 +695,6 @@ Certificates are wildcard (`*.woodhead.tech`) via Let's Encrypt DNS-01.
 | consulting.woodhead.tech | 192.168.86.25      | 8085  | consulting-site.yml   | Active    |
 | proxmox.woodhead.tech  | 192.168.86.29        | 8006  | proxmox.yml           | Active (Authentik SSO) |
 | traefik.woodhead.tech  | localhost (dashboard) | --    | dashboard.yml         | Active (Authentik SSO) |
-| alertmind.woodhead.tech| 192.168.86.25        | 8086  | alertmind.yml         | Active (Authentik SSO) |
 | step-ca.woodhead.tech  | 192.168.86.36        | 9000  | step-ca.yml           | Active (HTTPS passthrough, no SSO) |
 | ollama.woodhead.tech   | 192.168.86.42        | 11434 | ollama.yml            | Active (Authentik SSO) |
 | claude-os.woodhead.tech| 192.168.86.37        | 5173  | claude-os.yml         | Active    |
