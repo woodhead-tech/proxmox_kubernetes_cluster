@@ -63,7 +63,6 @@ via Let's Encrypt DNS-01 (Cloudflare).
 | `home.woodhead.tech` | 192.168.86.41 | 8123 | Own | Home Assistant |
 | `recipes.woodhead.tech` | 192.168.86.21 | 80 | None | Gourmand recipe app |
 | `scanner.woodhead.tech` | 192.168.86.32 | 3000 | SSO | SDR P25 scanner (rdio-scanner) |
-| `pwnagotchi.woodhead.tech` | 192.168.86.38 | -- | None | Pwnagotchi (WireGuard only) |
 | `tasks.woodhead.tech` | 192.168.86.33 | 8000 | None | Kanboard task manager |
 | `ender5.woodhead.tech` | 192.168.86.136 | 80 | None | Klipper Ender 5 Pro (Mainsail) |
 | `ender3.woodhead.tech` | 192.168.86.138 | 80 | None | Klipper Ender 3 (Mainsail) |

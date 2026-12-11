@@ -25,7 +25,6 @@ Generated: 2026-06-08 from commit `2116a6a`
 | step-ca | 192.168.86.36 | 222 | infra | SSH certificate authority | no |
 | omada | 192.168.86.49 | 225 | infra | TP-Link Omada WiFi controller | no |
 | pbs | 192.168.86.49:8007 | 223 | infra | Proxmox Backup Server | no |
-| pwnagotchi | 192.168.86.38 | 216 | special (hw-bound) | WiFi learning device (RTL8188EUS) | no |
 | talos-cp-0 | 192.168.86.101 | 400 (VM) | k8s | K8s control plane (tower1) | no |
 | talos-worker-0 | 192.168.86.111 | 410 (VM) | k8s | K8s worker (thinkcentre2) | no |
 | talos-worker-1 | 192.168.86.112 | 411 (VM) | k8s | K8s worker (thinkcentre3) | no |
@@ -88,7 +87,7 @@ infra
   └─ mailserver (.34), step-ca (.36), omada (.49), pbs (.49:8007)
 
 special (hardware_bound — excluded from bulk ops)
-  └─ pwnagotchi (.38)
+  └─ (none: pwnagotchi decommissioned 2026-12-11)
 
 k8s
   └─ talos-cp-0 (.101), talos-worker-0 (.111), talos-worker-1 (.112), talos-worker-2 (.113)
@@ -122,7 +121,6 @@ media → security → storage → core
 | `mailserver` | — | setup-mailserver.yml | mailserver (.34) | SMTP_* | no |
 | `sdr` | — | setup-sdr.yml | sdr-scanner (.32) | — | no |
 | `zigbee2mqtt` | — | setup-zigbee2mqtt.yml | zigbee2mqtt (.44) | — | no |
-| `pwnagotchi` | — | setup-pwnagotchi.yml | pwnagotchi (.38) | — | no |
 | `claude-os` | — | setup-claude-os.yml | claude-os (.37) | OPENAI_API_KEY (optional) | no |
 | `watchdog` | — | setup-watchdog.yml | monitoring-stack (.25) | DISCORD_WEBHOOK | no |
 | `alertmind` | — | setup-alertmind.yml | monitoring-stack (.25) | ANTHROPIC_API_KEY, DISCORD_WEBHOOK | no |
@@ -177,7 +175,6 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | plex.woodhead.tech | 192.168.86.23:32400 | **no** (Plex own auth) | media-stack.yml |
 | prometheus.woodhead.tech | 192.168.86.25:9090 | yes | monitoring.yml |
 | proxmox.woodhead.tech | 192.168.86.29:8006 (https) | yes | proxmox.yml |
-| pwnagotchi.woodhead.tech | 192.168.86.38:8080 | **no** ⚠️ | pwnagotchi.yml |
 | radarr.woodhead.tech | 192.168.86.22:7878 | yes | arr-stack.yml |
 | recipes.woodhead.tech | 192.168.86.21:80 | **no** | recipe-site.yml |
 | requests.woodhead.tech | 192.168.86.22:5055 | yes | arr-stack.yml |
@@ -194,7 +191,7 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | whisparr.woodhead.tech | 192.168.86.22:6969 | yes | arr-stack.yml |
 | photos.woodhead.tech | 192.168.86.65:80 | **no** | photos.yml |
 
-**Publicly accessible (no Authentik):** booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
+**Publicly accessible (no Authentik):** booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, recipes, resume, step-ca, photos
 
 ---
 
@@ -267,7 +264,6 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | setup-mailserver.yml | mailserver (.34) | Mailcow install + SMTP relay config | ansible/files/mailserver/ |
 | setup-step-ca.yml | step-ca (.36) | Docker Compose, CA initialization | ansible/files/step-ca/ |
 | setup-claude-os.yml | claude-os (.37) | Python venv + Flask app + Ollama (optional) | ansible/files/ |
-| setup-pwnagotchi.yml | pwnagotchi (.38) | pwnagotchi install in venv + LXC thermal patch | ansible/files/ |
 | setup-wireguard.yml | wireguard (.39) | WireGuard install + peers config | ansible/files/wireguard/ |
 | setup-truenas.yml | truenas (.40) | TrueNAS REST API: ZFS pool, datasets, NFS shares | — |
 | setup-homeassistant.yml | homeassistant (.41) | Traefik route + HA integration via REST API | — |
@@ -326,23 +322,19 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
    `scripts/certs-vault.sh`
    The new certs-vault.sh workflow makes vaultwarden a dependency for K8s cert backup/restore. Vaultwarden is NOT in service_groups.yml so `make group-status` won't surface it, and it can be stopped without warning that K8s cert recovery will break.
 
-4. **pwnagotchi (special) has a public Traefik route with no Authentik**
-   `ansible/files/traefik/dynamic/pwnagotchi.yml`
-   CLAUDE.md states pwnagotchi should only be accessible via WireGuard, but the Traefik route is publicly reachable with no auth middleware.
-
-5. **monitoring-stack (observability) hosts alertmind (needs ANTHROPIC_API_KEY)**
+4. **monitoring-stack (observability) hosts alertmind (needs ANTHROPIC_API_KEY)**
    `ansible/files/traefik/dynamic/alertmind.yml`, `Makefile:335`
    alertmind is deployed via `make alertmind` which requires ANTHROPIC_API_KEY. A plain `make monitoring` redeployment won't include alertmind, leaving the alertmind.woodhead.tech route pointing at nothing.
 
-6. **jellyfin, openclaw, sdr-scanner, vaultwarden, photos not in service_groups.yml**
+5. **jellyfin, openclaw, sdr-scanner, vaultwarden, photos not in service_groups.yml**
    `ansible/vars/service_groups.yml`
    These services exist (inventory, Makefile targets, Traefik routes) but are invisible to `make group-status/start/stop`. They must be managed individually via Ansible or SSH.
 
-7. **[RESOLVED] adguard IP (.35) conflicts with pxe-server IP in inventory**
+6. **[RESOLVED] adguard IP (.35) conflicts with pxe-server IP in inventory**
    `ansible/inventory/hosts.yml` lines for adguard (.35) and pxe-server (.35)
    Both adguard and pxe-server were assigned 192.168.86.35 in hosts.yml. This has been resolved by moving pxe-server to .50.
 
-8. **authentik (security group) required_by media AND apps groups, but authentik is not always_on**
+7. **authentik (security group) required_by media AND apps groups, but authentik is not always_on**
    `ansible/vars/service_groups.yml`
    If authentik is stopped, all authentik@file-protected Traefik routes (18 routes) return 401/502. The security group has no `always_on: true` — nothing prevents stopping it while media and apps are running.
 
@@ -354,7 +346,7 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
    → Grafana, Prometheus, Alertmanager, docs, resume, consulting, homelab, landing, errors, v2mom, booth, netmap, alertmind, netmap — 13 services go dark.
 
 2. **Which services have no Authentik protection?**
-   → booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, **pwnagotchi** (⚠️ should be VPN-only), recipes, resume, step-ca, photos.
+   → booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, recipes, resume, step-ca, photos.
 
 3. **What env vars do I need to deploy the full stack from scratch?**
    → CF_API_TOKEN (traefik), WG_PRIVATE_KEY (arr-stack), DISCORD_WEBHOOK (monitoring, watchdog), GRAFANA_PASSWORD + PVE_PASSWORD (monitoring), VAULTWARDEN_ADMIN_TOKEN + SMTP_USER + SMTP_PASSWORD (vaultwarden), ANTHROPIC_API_KEY (alertmind), CLUSTER_VIP + CONTROLPLANE_IPS + WORKER_IPS (K8s).

@@ -331,7 +331,7 @@ Keeping track of allocated IPs to avoid conflicts:
 | 192.168.86.36     | step-ca SSH CA       | LXC  | 222   |
 | 192.168.86.50     | PXE boot server      | LXC  | 213   |
 | 192.168.86.37     | Claude OS            | LXC  | 215   |
-| 192.168.86.38     | pwnagotchi           | LXC  | 216   |
+| 192.168.86.38     | pwnagotchi (decommissioned 2026-12-11) | LXC  | 216   |
 | 192.168.86.39     | WireGuard VPN        | LXC  | 208   |
 | 192.168.86.40     | TrueNAS              | VM   | 300   |
 | 192.168.86.41     | Home Assistant       | VM   | 301   |
@@ -850,7 +850,7 @@ This exposes `GET /api/prometheus` on HA (port 8123). Add a Prometheus scrape jo
 18. **UPS Monitoring Dashboard** -- DONE (Grafana dashboard + alert rules for NUT UPS metrics; 3 exporters scraping tc3/tower1/zotac; battery charge, load, runtime, voltage, status per UPS)
 19. **Email Server** -- DONE (mail.woodhead.tech; Mailcow on LXC 212, Mailgun SMTP relay for outbound, inbound via port forwards, mailboxes: brandon@, clawbot@, clawbot-0@, alerts@)
 20. **Zigbee2MQTT** -- DONE (LXC 214 on zotac at 192.168.86.36; SONOFF Zigbee Dongle Lite via USB passthrough; Zigbee2MQTT 2.10.1 + Mosquitto on :1883; HA connects via MQTT integration at 192.168.86.36:1883)
-21. **pwnagotchi** -- DONE (LXC 216 on thinkcentre3 at 192.168.86.38; TP-Link TL-WN722N v2 RTL8188EUS USB WiFi in monitor mode via lxc.net.1.type=phys; bettercap + pwngrid + pwnagotchi Python AI; pwnagotchi.woodhead.tech)
+21. **pwnagotchi** -- DECOMMISSIONED 2026-12-11 (was DONE; LXC 216 on thinkcentre3 at 192.168.86.38; TP-Link TL-WN722N v2 RTL8188EUS USB WiFi in monitor mode via lxc.net.1.type=phys; bettercap + pwngrid + pwnagotchi Python AI; pwnagotchi.woodhead.tech)
 22. **Legitimate SSL Certs** -- PLANNED (replace self-signed/wildcard certs with proper Let's Encrypt certs per service; evaluate cert-manager in K8s or Traefik ACME for LXC services; ensure all subdomains have valid TLS)
 23. **Piboard Touchscreen** -- PLANNED (verify XPT2046 SPI touch on Waveshare 5" display; add `--touch-events=enabled` to Chromium kiosk flags; calibrate if needed)
 24. **Grafana Cloud Paging** -- READY TO DEPLOY (grafana.net account created, API key stored in scripts/secrets/grafana.env; route critical alerts through grafana.net on-call; Grafana Agent on monitoring LXC ships metrics to cloud)

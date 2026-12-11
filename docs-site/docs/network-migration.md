@@ -118,7 +118,7 @@ The current network is a flat 192.168.86.0/24 behind a Google Nest WiFi Pro with
 | 30 | 192.168.30.0/24 | IoT (Zigbee bridge, 3D printers, smart devices) | "Popeye-IoT" |
 | 40 | 192.168.40.0/24 | Guest WiFi | "Popeye-Guest" |
 | 50 | 192.168.50.0/24 | DMZ (Traefik, Mailcow frontend, WireGuard) | — (wired only) |
-| 99 | 192.168.99.0/24 | Lab (pwnagotchi, offensive tools) | — (wired only) |
+| 99 | 192.168.99.0/24 | Lab (offensive tools) | — (wired only) |
 
 **WiFi SSIDs per AP:**
 - Omada APs (Basement + 1st Floor + 3rd Floor) broadcast all SSIDs: Popeye (VLAN 10), Popeye-IoT (VLAN 30), Popeye-Guest (VLAN 40)
@@ -136,7 +136,7 @@ The current network is a flat 192.168.86.0/24 behind a Google Nest WiFi Pro with
 - IoT (30): ESP32 devices, 3D printers (Klipper), Zigbee end-devices, smart home gadgets
 - Guest (40): Visitor devices only
 - DMZ (50): Traefik, Mailcow frontend, WireGuard endpoint
-- Lab (99): Pwnagotchi, offensive tools
+- Lab (99): offensive tools
 
 **ESP32 / mDNS note:** ESP32 devices use mDNS for discovery. Install the Avahi mDNS reflector plugin on OPNsense if you want Trusted (10) devices to discover ESP32s on IoT (30) directly. Otherwise, route all ESP32 control through Home Assistant (Servers VLAN 20, which has explicit IoT access).
 
@@ -246,7 +246,7 @@ The garage has no coax or Ethernet run. A Google Nest unit operates as a wireles
 | 11-12 | Access | — | 20 | TrueNAS, Raspberry Pis |
 | 13-14 | Access | — | 10 | Wired workstations |
 | 15 | Access | — | 30 | Wired IoT (if any) |
-| 16 | Access | — | 99 | Pwnagotchi/Lab |
+| 16 | Access | — | 99 | Lab |
 | 17-22 | Access | — | 20 | Future servers / expansion |
 | 23 | Access | — | 1 | Management access (laptop) |
 | 24 | Trunk | all | 1 | Mirror/debug uplink |
