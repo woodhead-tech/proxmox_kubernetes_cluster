@@ -323,14 +323,10 @@ static-sites: ## Migrate static sites (docs/resume/homelab/consulting/landing/v2
 	@echo "Migration complete. Next: remove static site services from"
 	@echo "ansible/files/monitoring/docker-compose.yml, then run: make monitoring"
 
-watchdog: ## Deploy homelab watchdog (DISCORD_WEBHOOK=)
-	@if [ -z "$(DISCORD_WEBHOOK)" ]; then \
-		echo "Error: DISCORD_WEBHOOK is required"; \
-		echo "Usage: make watchdog DISCORD_WEBHOOK=https://discord.com/api/webhooks/..."; \
-		exit 1; \
-	fi
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-watchdog.yml \
-		--extra-vars "discord_webhook=$(DISCORD_WEBHOOK)"
+watchdog: ## Deploy homelab watchdog (webhook from Vaultwarden, or DISCORD_WEBHOOK=)
+	@# Webhook goes through the environment, not --extra-vars, so make never echoes it.
+	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-watchdog.yml
 
 booth: ## Deploy photo booth server to monitoring LXC at booth.woodhead.tech (GEMINI_API_KEY= optional)
 	@echo "==> Syncing booth source to monitoring LXC..."
