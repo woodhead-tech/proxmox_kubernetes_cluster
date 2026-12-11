@@ -85,13 +85,13 @@ rules:
     host: "192.168.86.28"
     command: "cd /opt/authentik && docker compose restart server"
 
-  # --- Hermes (192.168.86.45) ---
+  # --- Hermes (192.168.86.52) ---
 
   - alert: ServiceDown
     match:
-      instance: "http://192.168.86.45:9119"
+      instance: "http://192.168.86.52:9119"
     action: "Restart Hermes dashboard service"
-    host: "192.168.86.45"
+    host: "192.168.86.52"
     command: "systemctl restart hermes-dashboard"
 
   # --- Recipe site (192.168.86.21) ---

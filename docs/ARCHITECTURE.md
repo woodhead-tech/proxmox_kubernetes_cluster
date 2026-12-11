@@ -184,7 +184,7 @@ and resource allocation.
 | 192.168.86.42      | (free)           | --     | --    | was ollama (decommissioned — iGPU too slow) |
 | 192.168.86.43      | (free)           | --     | --    | was unifi (decommissioned)          |
 | 192.168.86.44      | zigbee2mqtt      | LXC    | 214   | Zigbee2MQTT + Mosquitto (on zotac)  |
-| 192.168.86.45      | hermes           | LXC    | 224   | Hermes AI agent (Discord gateway, claude-opus-4-6) |
+| 192.168.86.52      | hermes           | LXC    | 224   | Hermes AI agent (Discord gateway, claude-opus-4-6) |
 | 192.168.86.46      | tv-kiosk         | LXC    | 225   | Kodi media center (living room TV, on zotac, /dev/dri passthrough) |
 | 192.168.86.47      | guacamole        | LXC    | 219   | Apache Guacamole browser-based RDP  |
 | 192.168.86.48      | claude-code      | LXC    | 220   | Claude Code + ttyd web terminal (claude.woodhead.tech) |
