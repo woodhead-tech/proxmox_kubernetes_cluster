@@ -12,7 +12,9 @@
 #   - Aborts a host if root has no authorized_keys entry (lockout guard).
 #   - Validates the full config with `sshd -t` before reloading; on failure only what
 #     this run changed is rolled back (previous drop-in restored) and the play stops.
-#   - Reload (not restart); sshd re-execs for ~1s, so verification retries.
+#   - Restart (not reload): on some LXCs a SIGHUP re-exec loses a bind race
+#     ("Address already in use"), sshd exits 255 and systemd only brings it back
+#     ~17s later. A restart is deterministic; existing sessions survive it.
 #   - A stopped LXC (e.g. pwnagotchi) is unreachable and counts as a failure:
 #     start it first or use --limit '!pwnagotchi'.
 #
@@ -64,20 +66,28 @@
           changed_when: false
           check_mode: false
 
-        - name: Reload sshd (only when the drop-in changed)
+        - name: Restart sshd (only when the drop-in changed)
           ansible.builtin.systemd:
             name: ssh
-            state: reloaded
+            state: restarted
           when: sshd_dropin is changed
+
+        # Don't trust "restarted": confirm the listener is actually up before verifying.
+        - name: Wait for sshd to listen again
+          ansible.builtin.wait_for:
+            host: 127.0.0.1
+            port: 22
+            timeout: 60
+          when: sshd_dropin is changed and not ansible_check_mode
 
         # Case-insensitive: key/value casing differs across OpenSSH versions, and
         # PermitRootLogin prohibit-password is reported as without-password on some.
         # Includes ciphers/macs so a shadowing earlier *.conf is caught too.
-        - name: Verify effective settings (retry across the reload window)
+        - name: Verify effective settings (retry across the restart window)
           ansible.builtin.shell: sshd -T | grep -iE '^(passwordauthentication|permitrootlogin|ciphers|macs) '
           register: sshd_effective
-          retries: 6
-          delay: 2
+          retries: 12        # 12 x 3s = 36s, longer than the ~17s systemd auto-restart seen on LXCs
+          delay: 3
           until: sshd_effective.rc == 0
           changed_when: false
           when: not ansible_check_mode
@@ -116,12 +126,19 @@
             state: absent
           when: sshd_dropin is defined and sshd_dropin is changed and sshd_dropin.backup_file is not defined
 
-        - name: Reload sshd after rollback
+        # The restored copy is back in place; the timestamped backup is now redundant.
+        - name: Remove drop-in backup after restore
+          ansible.builtin.file:
+            path: "{{ sshd_dropin.backup_file }}"
+            state: absent
+          when: sshd_dropin is defined and sshd_dropin is changed and sshd_dropin.backup_file is defined
+
+        - name: Restart sshd after rollback
           ansible.builtin.systemd:
             name: ssh
-            state: reloaded
+            state: restarted
           when: sshd_dropin is defined and sshd_dropin is changed
 
         - name: Fail host after rollback
           ansible.builtin.fail:
-            msg: "sshd hardening failed on {{ inventory_hostname }}; drop-in removed"
+            msg: "sshd hardening failed on {{ inventory_hostname }}; previous drop-in restored (or new one removed)"
