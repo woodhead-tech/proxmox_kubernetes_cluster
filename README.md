@@ -222,7 +222,8 @@ make harden
 │   │   ├── patch-lxc.yml                 # Patch Debian packages on LXCs
 │   │   ├── patch-docker.yml              # Update Docker images on all stacks
 │   │   ├── patch-pi.yml                 # Patch Raspberry Pi devices
-│   │   └── harden-proxmox.yml            # Security hardening
+│   │   ├── harden-proxmox.yml            # fail2ban + Proxmox firewall
+│   │   └── harden-ssh.yml                # sshd drop-in: key-only root, AEAD ciphers (Proxmox, Traefik, LXCs)
 │   └── files/
 │       ├── arr-stack/
 │       │   └── docker-compose.yml        # ARR stack Docker Compose

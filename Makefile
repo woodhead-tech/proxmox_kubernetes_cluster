@@ -20,12 +20,13 @@
 #   make k8s-base       - Apply base K8s manifests
 #   make sdr            - Deploy SDR scanner (Trunk Recorder + rdio-scanner)
 #   make minecraft      - Deploy Minecraft server (PaperMC) for Annie
-#   make harden         - Security hardening
+#   make harden         - Security hardening (runs harden-ssh first)
+#   make harden-ssh     - sshd drop-in only (Proxmox, Traefik, LXCs)
 
 .PHONY: setup prepare prepare-truenas ddns init plan apply \
         apply-truenas apply-homeassistant apply-lxc plan-lxc \
         traefik arr-stack plex jellyfin monitoring openclaw ollama authentik wireguard homeassistant beardie truenas sdr pxe mailserver zigbee2mqtt claude-os pwnagotchi vaultwarden immich \
-        bootstrap recover-k8s kubeconfig health k8s-base check-iso rejoin-worker harden \
+        bootstrap recover-k8s kubeconfig health k8s-base check-iso rejoin-worker harden harden-ssh \
         certs-push certs-pull certs-check approve-csrs \
         patch-proxmox patch-lxc patch-docker patch-docker-monday patch-docker-tuesday \
         patch-docker-wednesday patch-docker-thursday patch-docker-friday \
@@ -502,7 +503,10 @@ upgrade-plex: ## Upgrade Plex to latest version (checks plex.tv API, skips if cu
 
 # ===== Phase 5: Security =====
 
-harden: ## Apply security hardening to Proxmox hosts
+harden-ssh: ## sshd drop-in (key-only root, AEAD ciphers) on Proxmox nodes, Traefik and LXCs
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/harden-ssh.yml
+
+harden: harden-ssh ## Apply security hardening to Proxmox hosts (sshd drop-in + fail2ban + firewall)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/harden-proxmox.yml
 
 # ===== Teardown =====
