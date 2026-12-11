@@ -995,7 +995,7 @@ Services are organized into logical groups that can be started and stopped as a 
 | `home` | 301 (homeassistant), 214 (zigbee2mqtt) | ~2.7GB | No | |
 | `media` | 202 (arr-stack), 203 (plex), 204 (jellyfin) | ~8GB | No | Depends on `core`, `storage` |
 | `observability` | 205 (monitoring) | ~4GB | No | Includes healer auto-remediation service |
-| `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os), 220 (claude-code), 224 (hermes), 225 (tv-kiosk) | ~18GB | No | |
+| `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os), 224 (hermes), 225 (tv-kiosk) | ~18GB | No | |
 | `infra` | 212 (mailserver), 213 (pxe) | ~3.5GB | No | |
 | `sdr` | 210 (sdr) | ~2GB | No | RTL-SDR USB passthrough |
 | `special` | 216 (pwnagotchi) | ~1GB | No | Hardware-bound; excluded from bulk ops |

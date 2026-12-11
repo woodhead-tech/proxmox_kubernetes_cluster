@@ -65,7 +65,7 @@ Blackbox exporter uses four modules defined in `ansible/files/monitoring/blackbo
 
 **HTTPS probes (external, 2xx):** resume.woodhead.tech, scanner.woodhead.tech
 
-**HTTPS probes (external, auth-gated 3xx ok):** grafana, traefik, docs, sonarr, radarr, request, kanboard, hermes, claude.woodhead.tech
+**HTTPS probes (external, auth-gated 3xx ok):** grafana, traefik, docs, sonarr, radarr, request, kanboard, hermes, 
 
 **HTTPS insecure:** TrueNAS (192.168.86.40:443), Step-CA (192.168.86.36:9000/health)
 
