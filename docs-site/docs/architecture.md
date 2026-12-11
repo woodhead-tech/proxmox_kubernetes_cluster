@@ -74,10 +74,10 @@ and resource allocation.
             |   | :3000    |   +----------+   +----------+
             |   | :9093    |
             |   | -> Discord|   +-----------+   +-----------+
-            |   | + Dexcom  |   | WireGuard |   | Libby     |
-            |   |   glucose |   | LXC 208   |   | Alert     |
-            |   +----------+   | .39       |   | LXC 209   |
-            |                  | UDP:51820 |   | .27 :80   |
+            |   | + Dexcom  |   | WireGuard |   |           |
+            |   |   glucose |   | LXC 208   |   |           |
+            |   +----------+   | .39       |   |           |
+            |                  | UDP:51820 |   |           |
             |                  +-----------+   +-----------+
             |
             |   +----------+
@@ -135,7 +135,6 @@ and resource allocation.
 | 192.168.86.24 | jellyfin | LXC | 204 | Jellyfin Media Server + iGPU |
 | 192.168.86.25 | monitoring | LXC | 205 | Prometheus, Grafana, Alertmanager |
 | 192.168.86.26 | openclaw | LXC | 206 | OpenClaw AI agent framework |
-| 192.168.86.27 | libby-alert | LXC | 209 | Libby life alert QR site + alerts |
 | 192.168.86.28 | authentik | LXC | 207 | Identity provider (Authentik SSO, OIDC) |
 | 192.168.86.32 | sdr | LXC | 210 | SDR scanner (Trunk Recorder + rdio-scanner) |
 | 192.168.86.33 | kanboard | LXC | 211 | Kanboard project management + ClawBot agent |
@@ -387,7 +386,7 @@ Traefik handles all TLS termination using Let's Encrypt certificates obtained vi
 | scanner.woodhead.tech | 192.168.86.32 | 3000 | Active (Authentik SSO) |
 | auth.woodhead.tech | 192.168.86.28 | 9000 | Active |
 | claw.woodhead.tech | 192.168.86.26 | 18789 | Active |
-| alert.woodhead.tech | 192.168.86.27 | 8080 | Active |
+| alert.woodhead.tech | -- | -- | Decommissioned 2026-12-10 |
 | mail.woodhead.tech | 192.168.86.34 | 8080 | Active |
 | tasks.woodhead.tech | 192.168.86.33 | 8000 | Active |
 | ender5.woodhead.tech | 192.168.86.136 | 80 | Active |
@@ -410,7 +409,6 @@ Traefik handles all TLS termination using Let's Encrypt certificates obtained vi
 | `proxmox_virtual_environment_container.openclaw` | lxc-openclaw.tf | LXC | 206 |
 | `proxmox_virtual_environment_container.authelia` | lxc-authelia.tf | LXC | 207 |
 | `proxmox_virtual_environment_container.wireguard` | lxc-wireguard.tf | LXC | 208 |
-| `proxmox_virtual_environment_container.libby_alert` | lxc-libby-alert.tf | LXC | 209 |
 | `proxmox_virtual_environment_container.sdr` | lxc-sdr.tf | LXC | 210 |
 | `proxmox_virtual_environment_container.kanboard` | lxc-kanboard.tf | LXC | 211 |
 | `proxmox_virtual_environment_container.mailserver` | lxc-mailserver.tf | LXC | 212 |
@@ -434,7 +432,7 @@ Services are organized into logical groups that can be started and stopped as a 
 | `core` | 200 (traefik), 208 (wireguard) | ~512MB | Yes | Stop refused |
 | `storage` | 300 (truenas) | ~16GB | Yes | Stop refused; required by `media` |
 | `security` | 207 (authentik) | ~2GB | No | Required by `media`, `apps` |
-| `home` | 301 (homeassistant), 214 (zigbee2mqtt), 209 (libby-alert) | ~2.7GB | No | |
+| `home` | 301 (homeassistant), 214 (zigbee2mqtt) | ~2.7GB | No | |
 | `media` | 202 (arr-stack), 203 (plex), 204 (jellyfin) | ~8GB | No | Depends on `core`, `storage` |
 | `observability` | 205 (monitoring), 206 (openclaw) | ~4GB | No | |
 | `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os) | ~6.5GB | No | |

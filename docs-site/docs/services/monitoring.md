@@ -61,9 +61,9 @@ Blackbox exporter uses four modules defined in `ansible/files/monitoring/blackbo
 | `https_insecure` | 200–299, skip TLS verify | Self-signed certs (TrueNAS, Step-CA) |
 | `icmp` | ICMP echo reply | Host reachability for Proxmox nodes + all LXCs |
 
-**HTTP probes (internal):** Recipe site, Overseerr, Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Plex, Grafana, Libby Alert, Kanboard, Home Assistant, Hermes, tv-kiosk Kodi bridge, Claude Code, Piboard, Klipper ×2
+**HTTP probes (internal):** Recipe site, Overseerr, Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Plex, Grafana, Kanboard, Home Assistant, Hermes, tv-kiosk Kodi bridge, Claude Code, Piboard, Klipper ×2
 
-**HTTPS probes (external, 2xx):** resume.woodhead.tech, alert.woodhead.tech, scanner.woodhead.tech
+**HTTPS probes (external, 2xx):** resume.woodhead.tech, scanner.woodhead.tech
 
 **HTTPS probes (external, auth-gated 3xx ok):** grafana, traefik, docs, sonarr, radarr, request, kanboard, hermes, claude.woodhead.tech
 

@@ -333,7 +333,6 @@ Keeping track of allocated IPs to avoid conflicts:
 | 192.168.86.37     | Claude OS            | LXC  | 215   |
 | 192.168.86.38     | pwnagotchi           | LXC  | 216   |
 | 192.168.86.39     | WireGuard VPN        | LXC  | 208   |
-| 192.168.86.27     | Libby Alert          | LXC  | 209   |
 | 192.168.86.40     | TrueNAS              | VM   | 300   |
 | 192.168.86.41     | Home Assistant       | VM   | 301   |
 | 192.168.86.131    | Piboard dashboard    | Pi   | --    |
@@ -383,7 +382,7 @@ for all `*.woodhead.tech` subdomains via a single Traefik `forwardAuth` middlewa
 
 ---
 
-### Libby-Alert Glucose Graph
+### Libby-Alert Glucose Graph -- SHELVED (libby-alert decommissioned 2026-12-10; restore from PBS ct/209 or redeploy via `make libby-alert`)
 
 **Type**: Feature addition to existing libby-alert Go web server (LXC 209)
 **Domain**: `libby.woodhead.tech` (existing)
@@ -732,7 +731,6 @@ and a proper MX record for the domain. Service accounts (e.g., `clawbot@woodhead
 | 206 | openclaw               | thinkcentre3  |
 | 207 | authentik              | thinkcentre1  |
 | 208 | wireguard              | thinkcentre1  |
-| 209 | libby-alert            | thinkcentre1  |
 | 211 | kanboard               | thinkcentre1  |
 | 300 | truenas                | tower1        |
 | 301 | homeassistant          | thinkcentre1  |
@@ -847,7 +845,7 @@ This exposes `GET /api/prometheus` on HA (port 8123). Add a Prometheus scrape jo
 13. **Dexcom Glucose Monitoring** -- IN PROGRESS (Python exporter -> Prometheus -> Grafana dashboard; Alertmanager routes to Twilio SMS + Home Assistant Alexa; needs Dexcom Share credentials + Twilio account)
 14. **Docusaurus Docs Site** -- DONE (docs.woodhead.tech; deployed on monitoring LXC; Traefik route + Authentik SSO)
 15. **Resume Site** -- DONE (resume.woodhead.tech; Hugo static site deployed on monitoring LXC)
-16. **Libby-Alert Glucose Graph** -- PLANNED (Chart.js glucose chart on libby.woodhead.tech; queries Prometheus for 3h of dexcom_glucose_value; blocked on Dexcom creds)
+16. **Libby-Alert Glucose Graph** -- SHELVED (libby-alert decommissioned 2026-12-10) (Chart.js glucose chart on libby.woodhead.tech; queries Prometheus for 3h of dexcom_glucose_value; blocked on Dexcom creds)
 17. **Kanboard / ClawBot** -- DONE (tasks.woodhead.tech; Kanboard on LXC 211, ClawBot agent polls via JSON-RPC, Discord notifications with PR links, woodhead-tech GitHub account for PRs)
 18. **UPS Monitoring Dashboard** -- DONE (Grafana dashboard + alert rules for NUT UPS metrics; 3 exporters scraping tc3/tower1/zotac; battery charge, load, runtime, voltage, status per UPS)
 19. **Email Server** -- DONE (mail.woodhead.tech; Mailcow on LXC 212, Mailgun SMTP relay for outbound, inbound via port forwards, mailboxes: brandon@, clawbot@, clawbot-0@, alerts@)

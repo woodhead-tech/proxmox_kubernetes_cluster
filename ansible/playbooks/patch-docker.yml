@@ -219,7 +219,9 @@
 
     - name: Verify Vaultwarden health
       ansible.builtin.uri:
-        url: "http://127.0.0.1:80/alive"
+        # Vaultwarden serves TLS directly (self-signed), so plain HTTP gets reset
+        url: "https://127.0.0.1/alive"
+        validate_certs: false
         status_code: 200
       retries: 5
       delay: 5

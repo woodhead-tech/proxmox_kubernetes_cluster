@@ -3,7 +3,7 @@
 # Routes immich.woodhead.tech to the Immich LXC at 192.168.86.55:2283.
 # Protected by Authentik forward-auth middleware — SSO login required.
 #
-# photos.woodhead.tech is reserved for the graduation photos app (192.168.86.45).
+# photos.woodhead.tech is reserved for the graduation photos app (192.168.86.65).
 
 http:
   routers:

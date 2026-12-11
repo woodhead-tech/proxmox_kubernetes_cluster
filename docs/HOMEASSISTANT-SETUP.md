@@ -217,3 +217,21 @@ ls /dev/ttyUSB* /dev/ttyACM*
 - Ensure machine type is q35
 - Try increasing memory to 4096 if 2048 isn't enough
 - Check Proxmox task log for disk import errors
+
+## Elegoo Centauri Carbon 2 (3D printer)
+
+Printer: 192.168.86.54 (stock firmware, no Klipper). Uses the HACS integration
+"Elegoo Printers" (danielcherubini/elegoo-homeassistant), which talks to the printer's
+built-in MQTT broker on port 1883.
+
+1. On the printer: Settings -> Network -> **LAN Only Mode** = on. In cloud mode the printer
+   accepts connections but never answers, and the integration refuses it.
+2. HA: HACS -> Integrations -> search "Elegoo Printers" -> download -> restart HA.
+3. Settings -> Devices & Services -> Add Integration -> Elegoo Printers. Auto-discovery may
+   not find the CC2 (UDP discovery is gone); enter 192.168.86.54 and the access code
+   (stored in Vaultwarden: "Elegoo Centauri Carbon 2 access code").
+4. Camera feed: http://192.168.86.54:8080/?action=stream (no auth).
+
+Known limits: firmware v1.1.29 blocks remote light/temperature control during a print;
+no begin/end time or cover image sensors on MQTT models. Reserve the printer's IP in the
+router DHCP so it stays on .54 (pxe LXC was moved to .59 to free it).

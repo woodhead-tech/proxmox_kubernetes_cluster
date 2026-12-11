@@ -152,6 +152,10 @@ hermes_vmid          = 224
 hermes_ip            = "192.168.86.52"
 hermes_root_password = "ChangeMe!"
 
+# Waaagh 40k army tracker
+waaagh_vmid = 234
+waaagh_ip   = "192.168.86.63"
+
 # --- Domain ---
 domain     = "woodhead.tech"
 acme_email = "admin@woodhead.tech"

@@ -1,0 +1,12 @@
+# Waaagh army tracker: MkDocs Material built from /opt/waaagh/web, serving the synced
+# markdown repo in /opt/waaagh/docs (read-only). Site content is pushed by setup-waaagh.yml.
+services:
+  waaagh-web:
+    build: ./web
+    container_name: waaagh-web
+    ports:
+      - "8040:8000"
+    volumes:
+      - ./docs:/docs:ro
+      - ./web/mkdocs.yml:/site/mkdocs.yml:ro
+    restart: unless-stopped

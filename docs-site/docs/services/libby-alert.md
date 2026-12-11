@@ -5,7 +5,18 @@ title: Libby Alert
 
 # Libby Alert
 
-LXC 209 | `192.168.86.27` | Port 80 | [libby.woodhead.tech](https://libby.woodhead.tech)
+:::caution Decommissioned 2026-12-10
+LXC 209 was destroyed on 2026-12-10. The code is kept for redeploy. Final backup: PBS `pbs-tc3:backup/ct/209/2026-12-11T00:21:01Z` (restore with `pct restore`, which brings back the Twilio/Discord env file).
+
+To redeploy from code instead:
+1. Rename `terraform/lxc-libby-alert.tf.disabled` to `lxc-libby-alert.tf` and re-add `-target=proxmox_virtual_environment_container.libby_alert` to the two Makefile target lists.
+2. Uncomment `libby-alert` in `ansible/inventory/hosts.yml` (host and `libby_alert` group) and `ansible/vars/service_groups.yml` (`home` group).
+3. Move `ansible/files/traefik/disabled/libby-alert.yml` back to `ansible/files/traefik/dynamic/` and run `make traefik`.
+4. Run `make libby-alert` (needs Twilio and/or Discord credentials).
+5. Uncomment the Libby probes in `ansible/files/monitoring/prometheus/prometheus.yml` (node-exporter, `:8080/health`, `alert.woodhead.tech/health`, ICMP) and run `make monitoring`.
+:::
+
+LXC 209 | `192.168.86.27` | Port 8080 | [alert.woodhead.tech](https://alert.woodhead.tech)
 
 Life alert QR-code website. A static page with a prominent QR code that, when scanned, triggers SMS and Discord alerts to notify family members of an emergency.
 
@@ -19,7 +30,7 @@ Life alert QR-code website. A static page with a prominent QR code that, when sc
 QR Code (physical card / printed page)
     |  Scan
     v
-libby.woodhead.tech (Traefik -> LXC 209)
+alert.woodhead.tech (Traefik -> LXC 209)
     |
     +---> Twilio SMS -> Alert phones
     +---> Discord webhook -> Channel notification
@@ -50,7 +61,7 @@ make libby-alert ... COOLDOWN=10
 
 ```bash
 # Check site is reachable
-curl -s https://libby.woodhead.tech | grep -c "QR"
+curl -s https://alert.woodhead.tech | grep -c "QR"
 
 # Check Nginx
 ssh root@192.168.86.27 'systemctl status nginx'

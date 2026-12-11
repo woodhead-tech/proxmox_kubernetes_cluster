@@ -67,6 +67,15 @@ modules:
       headers:
         Host: lab.woodhead.tech
 
+  # TLS probe: connect and expose cert expiry metrics (skip verify for self-signed/internal CAs)
+  tls_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      tls: true
+      tls_config:
+        insecure_skip_verify: true
+
   # ICMP probe: ping (checks host reachability and latency)
   icmp:
     prober: icmp

@@ -304,6 +304,10 @@ Import client configs from `ansible/files/wireguard/clients/`.
 
 ## Phase 13: Libby Alert
 
+:::caution Decommissioned 2026-12-10
+Steps kept for reference; see [Libby Alert](services/libby-alert.md) for the redeploy checklist.
+:::
+
 ```bash
 # Set SSH hookscript (required for Debian 12.12)
 ssh root@192.168.86.29 "chmod +x /var/lib/vz/snippets/lxc-ssh-fix.sh && pct set 209 --hookscript local:snippets/lxc-ssh-fix.sh && pct reboot 209"

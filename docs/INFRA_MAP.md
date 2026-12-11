@@ -15,7 +15,6 @@ Generated: 2026-06-08 from commit `2116a6a`
 | authentik | 192.168.86.28 | 207 | security | SSO / identity provider | no |
 | homeassistant | 192.168.86.41 | 301 (VM) | home | Smart home automation | no |
 | zigbee2mqtt | 192.168.86.44 | 214 | home | Zigbee bridge + MQTT broker | no |
-| libby-alert | 192.168.86.27 | 209 | home | Life-alert QR site | no |
 | arr-stack | 192.168.86.22 | 202 | media | Sonarr/Radarr/Prowlarr/Bazarr/Overseerr/SABnzbd/Whisparr/LazyLibrarian/Calibre-Web | no |
 | plex-server | 192.168.86.23 | 203 | media | Plex streaming | no |
 | monitoring-stack | 192.168.86.25 | 205 | observability | Prometheus + Grafana + Alertmanager + 8 static sites | no |
@@ -36,7 +35,7 @@ Generated: 2026-06-08 from commit `2116a6a`
 | openclaw | 192.168.86.26 | — | **ungrouped** | OpenClaw AI agent | no |
 | sdr-scanner | 192.168.86.32 | — | **ungrouped** | Trunk Recorder + rdio-scanner (SNO911 P25) | no |
 | vaultwarden | 192.168.86.43 | — | **ungrouped** | Password manager (Bitwarden-compatible) | no |
-| photos | 192.168.86.45 | — | **ungrouped** | Graduation photos upload app | no |
+| photos | 192.168.86.65 | — | **ungrouped** | Graduation photos upload app | no |
 | piboard | 192.168.86.131 | — | standalone Pi | Waveshare 5" dashboard | no |
 | klipper-ender5pro | 192.168.86.136 | — | standalone Pi | Ender 5 Pro (MainsailOS) | no |
 | klipper-ender3 | 192.168.86.138 | — | standalone Pi | Ender 3 (MainsailOS) | no |
@@ -75,7 +74,7 @@ security (required_by: media, apps)
   └─ authentik (.28)
 
 home
-  └─ homeassistant (.41), zigbee2mqtt (.44), libby-alert (.27)
+  └─ homeassistant (.41), zigbee2mqtt (.44)
 
 media (depends_on: core, storage)
   └─ arr-stack (.22), plex-server (.23)
@@ -119,7 +118,6 @@ media → security → storage → core
 | `vaultwarden` | — | setup-vaultwarden.yml | vaultwarden (.43) | VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD | no |
 | `homeassistant` | — | setup-homeassistant.yml | homeassistant (.41) | HA_TOKEN (optional) | no |
 | `truenas` | — | setup-truenas.yml | truenas (.40) | TRUENAS_* vars | no |
-| `libby-alert` | — | setup-libby-alert.yml | libby-alert (.27) | DISCORD_WEBHOOK and/or TWILIO_* | no |
 | `step-ca` | — | setup-step-ca.yml | step-ca (.36) | — | no |
 | `kanboard` | — | setup-kanboard.yml | kanboard (.33) | — | no |
 | `mailserver` | — | setup-mailserver.yml | mailserver (.34) | SMTP_* | no |
@@ -157,7 +155,6 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 |----------|---------|------------------|-------------|
 | alertmanager.woodhead.tech | 192.168.86.25:9093 | yes | monitoring.yml |
 | alertmind.woodhead.tech | 192.168.86.25:8086 | yes | alertmind.yml |
-| alert.woodhead.tech | 192.168.86.27:8080 | **no** | libby-alert.yml |
 | auth.woodhead.tech | 192.168.86.28:9000 | no (is the auth provider) | authentik.yml |
 | bazarr.woodhead.tech | 192.168.86.22:6767 | yes | arr-stack.yml |
 | booth.woodhead.tech | 192.168.86.25:8088 | **no** | booth.yml |
@@ -199,9 +196,9 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | v2mom.woodhead.tech | 192.168.86.25:8087 | yes | v2mom.yml |
 | vault.woodhead.tech | 192.168.86.43:80 | yes (/admin only) | vaultwarden.yml |
 | whisparr.woodhead.tech | 192.168.86.22:6969 | yes | arr-stack.yml |
-| photos.woodhead.tech | 192.168.86.45:80 | **no** | photos.yml |
+| photos.woodhead.tech | 192.168.86.65:80 | **no** | photos.yml |
 
-**Publicly accessible (no Authentik):** alert, booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
+**Publicly accessible (no Authentik):** booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, klipper hosts, lab, mail, plex, **pwnagotchi** ⚠️, recipes, resume, step-ca, photos
 
 ---
 
@@ -235,7 +232,6 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | netmap | .25 | 8089 | 80 | netmap.woodhead.tech |
 | openclaw-gateway | .26 | 18789 | 18789 | AI agent API |
 | openclaw-bridge | .26 | 18790 | 18790 | Discord/Slack integrations |
-| libby-alert | .27 | 8080 | 8080 | alert.woodhead.tech |
 | kanboard | .33 | 8000 | 80 | tasks.woodhead.tech |
 | mailserver (Mailcow) | .34 | 8080 | 8080 | mail.woodhead.tech admin |
 | step-ca | .36 | 9000 | 9000 | SSH CA API |
@@ -270,7 +266,6 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
 | setup-jellyfin.yml | jellyfin-server (.24) | Docker Compose deploy, iGPU passthrough | ansible/files/ |
 | setup-monitoring.yml | monitoring-stack (.25) | Docker Compose: Prometheus+Grafana+AM+static sites; Dexcom exporter | ansible/files/monitoring/ |
 | setup-openclaw.yml | openclaw (.26) | Build + Docker Compose deploy | ansible/files/openclaw/ |
-| setup-libby-alert.yml | libby-alert (.27) | Docker Compose, Twilio/Discord config | ansible/files/libby-alert/ |
 | setup-authentik.yml | authentik (.28) | Docker Compose: server+worker+postgres+redis | ansible/files/authentik/ |
 | setup-sdr.yml | sdr-scanner (.32) | Docker Compose: Trunk Recorder + rdio-scanner; RTL-SDR passthrough | ansible/files/sdr/ |
 | setup-kanboard.yml | kanboard (.33) | Docker Compose | ansible/files/kanboard/ |
@@ -365,10 +360,10 @@ All routes terminate TLS via Cloudflare DNS-01. All traffic enters through traef
    → Grafana, Prometheus, Alertmanager, docs, resume, consulting, homelab, landing, errors, v2mom, booth, netmap, alertmind, netmap — 13 services go dark.
 
 2. **Which services have no Authentik protection?**
-   → alert, booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, **pwnagotchi** (⚠️ should be VPN-only), recipes, resume, step-ca, photos.
+   → booth, class2026, consulting, claude-os, claude-os-api, docs, ender3, ender5, home, homelab, jellyfin, lab, mail, plex, **pwnagotchi** (⚠️ should be VPN-only), recipes, resume, step-ca, photos.
 
 3. **What env vars do I need to deploy the full stack from scratch?**
-   → CF_API_TOKEN (traefik), WG_PRIVATE_KEY (arr-stack), DISCORD_WEBHOOK (monitoring, libby-alert, watchdog), GRAFANA_PASSWORD + PVE_PASSWORD (monitoring), VAULTWARDEN_ADMIN_TOKEN + SMTP_USER + SMTP_PASSWORD (vaultwarden), ANTHROPIC_API_KEY (alertmind), CLUSTER_VIP + CONTROLPLANE_IPS + WORKER_IPS (K8s).
+   → CF_API_TOKEN (traefik), WG_PRIVATE_KEY (arr-stack), DISCORD_WEBHOOK (monitoring, watchdog), GRAFANA_PASSWORD + PVE_PASSWORD (monitoring), VAULTWARDEN_ADMIN_TOKEN + SMTP_USER + SMTP_PASSWORD (vaultwarden), ANTHROPIC_API_KEY (alertmind), CLUSTER_VIP + CONTROLPLANE_IPS + WORKER_IPS (K8s).
 
 4. **Which services depend on TrueNAS being up?**
    → arr-stack (NFS /media mount — Sonarr, Radarr, Bazarr, Whisparr, SABnzbd all fail without it). Service group storage is `required_by: [media]` to enforce this.

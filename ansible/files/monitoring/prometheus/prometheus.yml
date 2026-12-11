@@ -36,8 +36,8 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   # Node Exporter: per-LXC host metrics (CPU, memory, disk, network)
-  # Every LXC, including the monitoring stack, runs the prometheus-node-exporter apt package
-  # on port 9100. A Docker node-exporter on the monitoring host cannot bind 9100 (clash).
+  # monitoring-stack uses the host apt package too (the Docker node-exporter was removed: port 9100 clash).
+  # All other LXCs run the prometheus-node-exporter apt package on port 9100.
   - job_name: "node-exporter"
     static_configs:
       - targets: ["192.168.86.25:9100"]
@@ -52,9 +52,10 @@ scrape_configs:
       - targets: ["192.168.86.23:9100"]
         labels:
           instance: "plex-server"
-      - targets: ["192.168.86.27:9100"]
-        labels:
-          instance: "libby-alert"
+      # DISABLED 2026-12-10: libby-alert alerts muted at Brandon's request
+      # - targets: ["192.168.86.27:9100"]
+        # labels:
+          # instance: "libby-alert"
       - targets: ["192.168.86.28:9100"]
         labels:
           instance: "authentik"
@@ -76,12 +77,13 @@ scrape_configs:
       - targets: ["192.168.86.43:9100"]
         labels:
           instance: "vaultwarden"
-      - targets: ["192.168.86.45:9100"]
-        labels:
-          instance: "hermes"
-      - targets: ["192.168.86.48:9100"]
-        labels:
-          instance: "claude-code"
+      # DISABLED 2026-11-24: hermes moved to .52, which runs no node-exporter
+      # - targets: ["192.168.86.45:9100"]
+        # labels:
+          # instance: "hermes"
+      # - targets: ["192.168.86.48:9100"]  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
+        # labels:
+          # instance: "claude-code"
       - targets: ["192.168.86.51:9100"]
         labels:
           instance: "static-sites"
@@ -116,12 +118,14 @@ scrape_configs:
   # ===== Ceph =====
 
   # Ceph MGR Prometheus module: cluster health, OSD, pool, and RBD metrics.
-  # Active MGR runs on thinkcentre1 (pve1). Standby MGRs don't export metrics.
+  # Only the ACTIVE mgr exports metrics; standbys answer 200 with an empty body, so
+  # scrape every mgr host. The active mgr moves (thinkcentre2 as of 2026-12-05), and
+  # pointing at one fixed host silently collected nothing -- osd.0 sat down 6 days unnoticed.
   - job_name: "ceph"
     static_configs:
-      - targets: ["192.168.86.29:9283"]
-        labels:
-          instance: "ceph"
+      # No static instance label: two targets sharing (job, instance) collide on `up` and scrape_*
+      # series. Each mgr keeps its own <ip>:9283 instance.
+      - targets: ["192.168.86.29:9283", "192.168.86.30:9283"]
 
   # ===== Traefik =====
 
@@ -137,11 +141,12 @@ scrape_configs:
   # (see k8s/base/monitoring/)
 
   # kube-state-metrics: pod status, deployment health, node conditions
-  - job_name: "kube-state-metrics"
-    static_configs:
-      - targets: ["192.168.86.101:30080"]
-        labels:
-          cluster: "talos-proxmox"
+  # DISABLED 2026-11-24: NodePort .101:30080 down 3d+, nothing deployed
+  # - job_name: "kube-state-metrics"
+    # static_configs:
+      # - targets: ["192.168.86.101:30080"]
+        # labels:
+          # cluster: "talos-proxmox"
 
   # K8s node exporters (DaemonSet, hostNetwork mode)
   # - job_name: "k8s-nodes"
@@ -164,33 +169,48 @@ scrape_configs:
       - targets: ["192.168.86.25:9199"]
         labels:
           instance: "ups-thinkcentre3"
-      - targets: ["192.168.86.25:9198"]
+      # DISABLED 2026-11-24: ups-tower1 exporter never reaches upsd (HTTP 500)
+      # - targets: ["192.168.86.25:9198"]
+        # labels:
+          # instance: "ups-tower1"
+
+  # ===== Google Nest Wifi (read-only local API + L2 loop detector) =====
+
+  # nest-exporter on the monitoring LXC (host network, :9668). The router's API can
+  # take 1-3s+, and the exporter retries once, so give the scrape plenty of time.
+  - job_name: "nest-wifi"
+    scrape_interval: 60s
+    scrape_timeout: 30s
+    static_configs:
+      - targets: ["192.168.86.25:9668"]
         labels:
-          instance: "ups-tower1"
+          instance: "nest-exporter"
 
   # ===== Dexcom Glucose Monitoring =====
 
   # Dexcom exporter: polls Dexcom Share API every 5 minutes
-  - job_name: "dexcom"
-    scrape_interval: 60s
-    static_configs:
-      - targets: ["dexcom-exporter:9666"]
-        labels:
-          instance: "dexcom"
+  # DISABLED 2026-11-24: glucose monitoring off: exporter has no Dexcom Share creds, reports 0
+  # - job_name: "dexcom"
+    # scrape_interval: 60s
+    # static_configs:
+      # - targets: ["dexcom-exporter:9666"]
+        # labels:
+          # instance: "dexcom"
 
   # ===== Home Assistant =====
 
   # HA built-in Prometheus integration -- exposes enclosure entities
   # (temp, humidity, plug states). Token file written by setup-monitoring.yml.
-  - job_name: "homeassistant"
-    scrape_interval: 30s
-    metrics_path: /api/prometheus
-    authorization:
-      credentials_file: /etc/prometheus/ha_token
-    static_configs:
-      - targets: ["192.168.86.41:8123"]
-        labels:
-          instance: "home-assistant"
+  # DISABLED 2026-11-24: HA prometheus token unreadable; scrape always fails
+  # - job_name: "homeassistant"
+    # scrape_interval: 30s
+    # metrics_path: /api/prometheus
+    # authorization:
+      # credentials_file: /etc/prometheus/ha_token
+    # static_configs:
+      # - targets: ["192.168.86.41:8123"]
+        # labels:
+          # instance: "home-assistant"
 
   # ===== Service Health Probes =====
 
@@ -209,15 +229,16 @@ scrape_configs:
           - http://192.168.86.22:8080     # SABnzbd (via gluetun)
           - http://192.168.86.23:32400/web/index.html    # Plex (root returns 401, use /web/index.html)
           - http://192.168.86.25:3000     # Grafana
-          - http://192.168.86.27:8080/health  # Libby Alert
+          # - http://192.168.86.27:8080/health  # Libby Alert  # DISABLED 2026-12-10: alerts muted
           - http://192.168.86.33:8000     # Kanboard
+          # - http://192.168.86.35:3000     # AdGuard Home  # DISABLED 2026-11-24: LXC 221 runs dnsmasq, no AdGuard UI
           - http://192.168.86.41:8123     # Home Assistant
-          - http://192.168.86.45:9119     # Hermes dashboard
-          - http://192.168.86.48:7681     # Claude Code ttyd
+          - http://192.168.86.52:9119     # Hermes dashboard
+          # - http://192.168.86.48:7681     # Claude Code ttyd  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - http://192.168.86.51:8083     # Landing page container (static-sites)
-          - http://192.168.86.131:8080    # Piboard
-          - http://192.168.86.136:80      # Klipper Ender 5 Pro (Mainsail)
-          - http://192.168.86.138:80      # Klipper Ender 3 (Mainsail)
+          # - http://192.168.86.131:8080    # Piboard  # DISABLED 2026-11-24: piboard Pi offline
+          # - http://192.168.86.136:80      # Klipper Ender 5 Pro (Mainsail)  # DISABLED 2026-11-24: ender5pro Pi offline
+          # - http://192.168.86.138:80      # Klipper Ender 3 (Mainsail)  # DISABLED 2026-11-24: ender3 Pi offline
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -234,7 +255,7 @@ scrape_configs:
     static_configs:
       - targets:
           - https://resume.woodhead.tech   # Resume site (public, no auth)
-          - https://alert.woodhead.tech/health  # Libby Alert health endpoint
+          # - https://alert.woodhead.tech/health  # Libby Alert health endpoint  # DISABLED 2026-12-10: alerts muted
           - https://scanner.woodhead.tech  # SDR scanner
     relabel_configs:
       - source_labels: [__address__]
@@ -318,24 +339,41 @@ scrape_configs:
           - 192.168.86.130   # tower1 (pve4)
           - 192.168.86.40    # TrueNAS
           - 192.168.86.41    # Home Assistant VM
-          - 192.168.86.131   # Piboard
-          - 192.168.86.136   # Klipper Ender 5 Pro
-          - 192.168.86.138   # Klipper Ender 3
+          # - 192.168.86.131   # Piboard  # DISABLED 2026-11-24: piboard Pi offline
+          # - 192.168.86.136   # Klipper Ender 5 Pro  # DISABLED 2026-11-24: ender5pro Pi offline
+          # - 192.168.86.138   # Klipper Ender 3  # DISABLED 2026-11-24: ender3 Pi offline
           # LXC containers (decommissioned: 192.168.86.24 jellyfin removed)
           - 192.168.86.20    # traefik-gw
           - 192.168.86.22    # arr-stack
           - 192.168.86.23    # plex
           - 192.168.86.25    # monitoring-stack
-          - 192.168.86.27    # libby-alert
+          # - 192.168.86.27    # libby-alert  # DISABLED 2026-12-10: alerts muted
           - 192.168.86.28    # authentik
           - 192.168.86.33    # kanboard
           - 192.168.86.34    # mailserver
           - 192.168.86.35    # dns
           - 192.168.86.36    # step-ca
           - 192.168.86.39    # wireguard
-          - 192.168.86.45    # hermes
-          - 192.168.86.48    # claude-code
+          - 192.168.86.52    # hermes
+          # - 192.168.86.48    # claude-code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - 192.168.86.51    # static-sites
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # TLS certificate expiry probes (feeds InfraCertExpiringSoon / InfraCertExpired).
+  # K8s API only: Talos apid (:50000) requires client certs, so a plain TLS probe cannot read it.
+  - job_name: "blackbox-tls-cert"
+    metrics_path: /probe
+    params:
+      module: [tls_connect]
+    static_configs:
+      - targets:
+          - 192.168.86.100:6443   # K8s API VIP
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
@@ -347,9 +385,10 @@ scrape_configs:
   # ===== Klipper 3D Printers =====
   # Custom exporter polls Moonraker REST API on both printers every 15s.
   # Metrics: hotend/bed temps, print progress, filament used, printer state.
-  - job_name: "klipper"
-    scrape_interval: 15s
-    static_configs:
-      - targets: ["192.168.86.25:9101"]
-        labels:
-          instance: "klipper-exporter"
+  # DISABLED 2026-11-24: klipper exporter :9101 not running; printers offline
+  # - job_name: "klipper"
+    # scrape_interval: 15s
+    # static_configs:
+      # - targets: ["192.168.86.25:9101"]
+        # labels:
+          # instance: "klipper-exporter"

@@ -95,7 +95,6 @@ plan-lxc: ## Preview LXC container changes only
 		-target=proxmox_virtual_environment_container.openclaw \
 		-target=proxmox_virtual_environment_container.authelia \
 		-target=proxmox_virtual_environment_container.wireguard \
-		-target=proxmox_virtual_environment_container.libby_alert \
 		-target=proxmox_virtual_environment_container.kanboard \
 		-target=proxmox_virtual_environment_container.mailserver \
 		-target=proxmox_virtual_environment_container.pxe \
@@ -104,7 +103,8 @@ plan-lxc: ## Preview LXC container changes only
 		-target=proxmox_virtual_environment_container.ollama \
 		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.guacamole \
-		-target=proxmox_virtual_environment_container.dev_desktop
+		-target=proxmox_virtual_environment_container.dev_desktop \
+		-target=proxmox_virtual_environment_container.waaagh
 
 apply-lxc: ## Create/update LXC containers only
 	cd $(TERRAFORM_DIR) && terraform apply \
@@ -116,7 +116,6 @@ apply-lxc: ## Create/update LXC containers only
 		-target=proxmox_virtual_environment_container.openclaw \
 		-target=proxmox_virtual_environment_container.authelia \
 		-target=proxmox_virtual_environment_container.wireguard \
-		-target=proxmox_virtual_environment_container.libby_alert \
 		-target=proxmox_virtual_environment_container.kanboard \
 		-target=proxmox_virtual_environment_container.mailserver \
 		-target=proxmox_virtual_environment_container.pxe \
@@ -125,7 +124,8 @@ apply-lxc: ## Create/update LXC containers only
 		-target=proxmox_virtual_environment_container.ollama \
 		-target=proxmox_virtual_environment_container.pwnagotchi \
 		-target=proxmox_virtual_environment_container.guacamole \
-		-target=proxmox_virtual_environment_container.dev_desktop
+		-target=proxmox_virtual_environment_container.dev_desktop \
+		-target=proxmox_virtual_environment_container.waaagh
 
 # ===== Phase 2-3: LXC Services =====
 
@@ -242,6 +242,9 @@ kanboard: ## Deploy Kanboard project management into its LXC
 
 drawio: ## Deploy draw.io self-hosted diagramming app into its LXC
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-drawio.yml
+
+waaagh: ## Deploy/refresh the Waaagh 40k army tracker (waaagh.woodhead.tech)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-waaagh.yml
 
 immich: ## Deploy Immich self-hosted photo/video library into its LXC (photos.woodhead.tech)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-immich.yml
@@ -443,12 +446,12 @@ recover-k8s: ## Re-bootstrap cluster after cert mismatch (resets all Talos VMs v
 certs-push: ## Push talosconfig + kubeconfig to Vaultwarden (requires BW_SESSION; vaultwarden LXC must be running at 192.168.86.43)
 	@[ -n "$(BW_SESSION)" ] || (echo "ERROR: Run: export BW_SESSION=\$$(bw unlock --raw)"; exit 1)
 	chmod +x $(SCRIPTS_DIR)/certs-vault.sh
-	BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh push
+	@BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh push
 
 certs-pull: ## Pull talosconfig + kubeconfig from Vaultwarden into talos/_out/ (requires BW_SESSION; vaultwarden LXC must be running at 192.168.86.43)
 	@[ -n "$(BW_SESSION)" ] || (echo "ERROR: Run: export BW_SESSION=\$$(bw unlock --raw)"; exit 1)
 	chmod +x $(SCRIPTS_DIR)/certs-vault.sh
-	BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh pull
+	@BW_SESSION=$(BW_SESSION) ./$(SCRIPTS_DIR)/certs-vault.sh pull
 	@echo "Certs restored to $(TALOS_OUT)/. Verify with: make certs-check"
 
 certs-check: ## Verify talosctl + kubectl connectivity using certs in talos/_out/

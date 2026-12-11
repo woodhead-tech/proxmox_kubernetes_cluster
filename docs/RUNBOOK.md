@@ -971,6 +971,8 @@ ping 10.0.0.1
 
 ## Phase 13: Libby Alert
 
+> **Decommissioned 2026-12-10.** Steps kept for reference; see `docs-site/docs/services/libby-alert.md` (redeploy checklist).
+
 ### 13.1 Create the LXC
 
 ```bash

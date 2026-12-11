@@ -134,18 +134,18 @@
     # --- Plex Installation ---
     - name: Add Plex GPG key
       ansible.builtin.shell:
-        cmd: curl -fsSL https://downloads.plex.tv/plex-keys/PlexSign.key | gpg --dearmor -o /etc/apt/keyrings/plex.gpg
-        creates: /etc/apt/keyrings/plex.gpg
+        cmd: curl -fsSL https://downloads.plex.tv/plex-keys/PlexSign.v2.key | gpg --dearmor -o /etc/apt/keyrings/plexmediaserver.v2.gpg
+        creates: /etc/apt/keyrings/plexmediaserver.v2.gpg
 
     - name: Set permissions on Plex GPG key
       ansible.builtin.file:
-        path: /etc/apt/keyrings/plex.gpg
+        path: /etc/apt/keyrings/plexmediaserver.v2.gpg
         mode: "0644"
 
     - name: Add Plex repository
       ansible.builtin.copy:
         content: |
-          deb [signed-by=/etc/apt/keyrings/plex.gpg] https://downloads.plex.tv/repo/deb public main
+          deb [signed-by=/etc/apt/keyrings/plexmediaserver.v2.gpg] https://repo.plex.tv/deb/ public main
         dest: /etc/apt/sources.list.d/plexmediaserver.list
         mode: "0644"
 
@@ -154,6 +154,13 @@
         name: plexmediaserver
         state: present
         update_cache: true
+
+    # Hold the package so routine apt upgrades never restart Plex mid-stream;
+    # upgrades go through upgrade-plex.yml.
+    - name: Hold Plex package
+      ansible.builtin.command: apt-mark hold plexmediaserver
+      register: plex_hold
+      changed_when: "'already' not in plex_hold.stdout and 'set on hold' in plex_hold.stdout"
 
     - name: Enable and start Plex
       ansible.builtin.systemd:

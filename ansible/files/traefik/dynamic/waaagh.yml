@@ -1,0 +1,24 @@
+# waaagh.yml - Waaagh 40k army tracker route
+#
+# Routes waaagh.woodhead.tech to the waaagh LXC (MkDocs Material).
+# Protected by Authentik SSO.
+
+http:
+  routers:
+    waaagh:
+      rule: "Host(`waaagh.woodhead.tech`)"
+      entryPoints:
+        - websecure
+      service: waaagh
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "*.woodhead.tech"
+      middlewares:
+        - authentik@file
+
+  services:
+    waaagh:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.86.63:8040"
