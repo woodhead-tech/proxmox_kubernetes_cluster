@@ -299,7 +299,7 @@ scrape_configs:
           - https://request.woodhead.tech      # Overseerr
           - https://kanboard.woodhead.tech     # Kanboard (if routed)
           - https://hermes.woodhead.tech       # Hermes dashboard
-          - https://claude.woodhead.tech       # Claude Code
+          # - https://claude.woodhead.tech       # Claude Code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
