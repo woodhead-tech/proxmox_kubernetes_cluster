@@ -25,6 +25,12 @@ Twilio WhatsApp. It was deployed separately with `make alertmind` and was not pa
 Kept on purpose: `twilio-relay` (used by the glucose alert path, separate from alertmind)
 and the portfolio/blog content that describes alertmind as a project.
 
+## Manual cleanup that the deploy does not do
+`make traefik` only copies route files, it never deletes them, so removing
+`alertmind.yml` from the repo leaves it live on the Traefik host. It was removed by hand on
+2026-12-11 (backup at `/root/decom-backup/alertmind.yml.2026-12-11` on the Traefik host).
+`alertmind.woodhead.tech` now behaves like any unknown host.
+
 ## Left on the monitoring LXC
 `/opt/monitoring/alertmind/` (Go source and build context) and `/opt/monitoring/alertmind.env`
 (credentials) were not deleted by the deploy. Remove them when the credentials are no
