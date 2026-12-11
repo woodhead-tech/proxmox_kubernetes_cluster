@@ -553,3 +553,16 @@ variable "immich_root_password" {
   default     = ""
   sensitive   = true
 }
+
+# --- Waaagh 40k tracker LXC ---
+variable "waaagh_vmid" {
+  description = "VM ID for the Waaagh army tracker LXC"
+  type        = number
+  default     = 234
+}
+
+variable "waaagh_ip" {
+  description = "Static IP for the Waaagh army tracker LXC"
+  type        = string
+  default     = "192.168.86.63"
+}

@@ -76,6 +76,7 @@ service_groups:
       - { vmid: 231, name: wger, type: lxc }
       - { vmid: 232, name: mealie, type: lxc }
       - { vmid: 233, name: yarnl, type: lxc }
+      - { vmid: 234, name: waaagh, type: lxc }
 
   infra:
     description: "Email, DNS, backups, SSH CA, secrets"

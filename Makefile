@@ -241,6 +241,9 @@ kanboard: ## Deploy Kanboard project management into its LXC
 drawio: ## Deploy draw.io self-hosted diagramming app into its LXC
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-drawio.yml
 
+waaagh: ## Deploy/refresh the Waaagh 40k army tracker (waaagh.woodhead.tech)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-waaagh.yml
+
 immich: ## Deploy Immich self-hosted photo/video library into its LXC (photos.woodhead.tech)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-immich.yml
 

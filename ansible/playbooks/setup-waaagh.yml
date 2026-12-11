@@ -1,0 +1,124 @@
+# setup-waaagh.yml - Deploy the Waaagh 40k army tracker (MkDocs Material) into its LXC
+#
+# Steps: install Docker, sync the waaagh markdown repo + web/ build files from the
+# workstation, build and start the container, verify HTTP.
+# Re-run this playbook any time to publish updated rosters/photos (content is rsynced).
+#
+# Prerequisites:
+#   - waaagh LXC (VMID 234, 192.168.86.63) created via terraform/lxc-waaagh.tf
+#   - Source repo at ~/PROJECT_PLANS/waaagh on the machine running ansible
+#
+# Usage:
+#   ansible-playbook playbooks/setup-waaagh.yml
+---
+- name: Deploy Waaagh army tracker
+  hosts: waaagh
+  vars:
+    app_dir: /opt/waaagh
+    waaagh_src: "{{ lookup('env', 'HOME') }}/PROJECT_PLANS/waaagh"
+    compose_src: "{{ playbook_dir }}/../files/waaagh/docker-compose.yml"
+
+  tasks:
+    # Debian 12.12 SSH socket activation binds IPv6 only; same fix as the other LXCs.
+    - name: Disable SSH socket activation
+      ansible.builtin.systemd:
+        name: ssh.socket
+        enabled: false
+        state: stopped
+      failed_when: false
+
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, gnupg, rsync]
+        state: present
+        update_cache: true
+
+    - name: Create Docker keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Add Docker GPG key
+      ansible.builtin.shell:
+        cmd: curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+        creates: /etc/apt/keyrings/docker.gpg
+
+    - name: Add Docker repository
+      ansible.builtin.copy:
+        content: |
+          deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian bookworm stable
+        dest: /etc/apt/sources.list.d/docker.list
+        mode: "0644"
+
+    - name: Install Docker CE and Compose plugin
+      ansible.builtin.apt:
+        name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+        state: present
+        update_cache: true
+
+    - name: Enable and start Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Create app directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ app_dir }}"
+        - "{{ app_dir }}/docs"
+        - "{{ app_dir }}/web"
+
+    - name: Copy Docker Compose file
+      ansible.builtin.copy:
+        src: "{{ compose_src }}"
+        dest: "{{ app_dir }}/docker-compose.yml"
+        mode: "0644"
+
+    # Build files (Dockerfile + mkdocs.yml) come from the waaagh repo's web/ dir.
+    - name: Sync web build files
+      ansible.posix.synchronize:
+        src: "{{ waaagh_src }}/web/"
+        dest: "{{ app_dir }}/web/"
+        rsync_path: rsync
+        rsync_opts: ["--exclude=docker-compose.yml"]
+
+    # Content: everything except tooling/private dirs (mkdocs.yml also excludes them from the site).
+    - name: Sync army content
+      ansible.posix.synchronize:
+        src: "{{ waaagh_src }}/"
+        dest: "{{ app_dir }}/docs/"
+        rsync_path: rsync
+        delete: true
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=.claude"
+          - "--exclude=web"
+          - "--exclude=_gdocs"
+          - "--exclude=print"
+
+    - name: Build and start stack
+      ansible.builtin.command:
+        cmd: docker compose up -d --build
+        chdir: "{{ app_dir }}"
+      changed_when: true
+
+    - name: Check HTTP health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8040/"
+        status_code: 200
+      register: health_check
+      retries: 12
+      delay: 5
+      until: health_check.status == 200
+
+    - name: Deployment summary
+      ansible.builtin.debug:
+        msg:
+          - "Waaagh deployed to {{ app_dir }}"
+          - "Internal URL: http://{{ ansible_host }}:8040"
+          - "External URL: https://waaagh.woodhead.tech (after Traefik route is live)"
