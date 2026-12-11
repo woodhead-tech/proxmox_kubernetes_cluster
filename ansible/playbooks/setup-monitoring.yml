@@ -168,6 +168,8 @@
         - dexcom-exporter/build
         - nest-exporter
         - nest-exporter/build
+        - netmap
+        - netmap/html
         - grafana/branding
 
 
@@ -342,6 +344,25 @@
       loop:
         - Dockerfile
         - exporter.py
+      notify: Restart monitoring stack
+
+    # Netmap: static D3 map served by nginx (compose service `netmap`, :8089)
+    - name: Copy netmap Dockerfile
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/netmap/Dockerfile"
+        dest: "{{ mon_base_dir }}/netmap/Dockerfile"
+        owner: "{{ mon_user }}"
+        group: "{{ mon_user }}"
+        mode: "0644"
+      notify: Restart monitoring stack
+
+    - name: Copy netmap page
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../netmap/index.html"
+        dest: "{{ mon_base_dir }}/netmap/html/index.html"
+        owner: "{{ mon_user }}"
+        group: "{{ mon_user }}"
+        mode: "0644"
       notify: Restart monitoring stack
 
     - name: Create Dexcom exporter environment file
