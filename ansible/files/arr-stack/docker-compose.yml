@@ -94,7 +94,7 @@ services:
   # User-facing portal for requesting movies/TV shows.
   # Integrates with Sonarr/Radarr to automatically fulfill requests.
   overseerr:
-    image: seerr/seerr:latest@sha256:d8fab675b55ad293ded98fd71efcfd46054cbad9746534ae1cc4794a88c0b3be  # v3.5.1
+    image: seerr/seerr:latest@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2  # v3.5.2 (was v3.5.1, bumped 2026-12-12)
     container_name: overseerr
     environment:
       - PUID=1000
@@ -194,7 +194,7 @@ services:
   # --- Whisparr: Adult Movie Management ---
   # Collection manager for adult movies, fork of Radarr/Sonarr.
   whisparr:
-    image: ghcr.io/hotio/whisparr:latest@sha256:6a56c01ac277e9706e75aacc0c4dd037a326cbf2d6f91faf31a738a81fdfab4f  # 2.2.0-release.231
+    image: ghcr.io/hotio/whisparr:latest@sha256:6b5a0a06d8aa478d0a77baa4b3d9527f4d65a5fa17258dc6a733465be600c781  # 2.3.0-release.455 (was 2.2.0-release.231, bumped 2026-12-12)
     container_name: whisparr
     environment:
       - PUID=1000
