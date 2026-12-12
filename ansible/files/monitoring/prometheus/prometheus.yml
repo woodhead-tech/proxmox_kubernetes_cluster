@@ -401,8 +401,8 @@ scrape_configs:
   # DNS resolver probe: the dnsmasq LXC (.35, on pve1) must answer an internal name with Traefik's address.
   # NOTE (2026-12-12): nothing is configured to use .35 (every host and guest uses the router .1 then 8.8.8.8), so this
   # probes the split-horizon helper, not a dependency. netsvc1 (.207, "Secondary DNS + NTP" in docs/diagrams tab 1)
-  # is NOT on the network (ARP fails) and may not exist, so it is deliberately not probed: add it back as
-  # targets: ["192.168.86.207"] once it is confirmed to exist, or it would fail forever.
+  # does NOT exist (confirmed by Brandon 2026-12-12; it is only a diagram/inventory entry), so it is not probed. When
+  # it is built (Kanboard #286), add targets: ["192.168.86.207"] with labels role: "secondary" here.
   - job_name: "blackbox-dns"
     metrics_path: /probe
     params:

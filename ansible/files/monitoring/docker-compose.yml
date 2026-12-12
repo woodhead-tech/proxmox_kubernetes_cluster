@@ -224,3 +224,32 @@ services:
     ports:
       - "8089:80"
     restart: unless-stopped
+
+  # --- Host Board: at-a-glance host dashboard (https://hosts.woodhead.tech, behind Authentik) ---
+  # nginx serves the static page plus a READ-ONLY window onto Prometheus: GET on query, query_range and alerts
+  # only (see hostboard/nginx.conf). Only the four web files are mounted as the web root, so nginx.conf and the
+  # tests are not served. Image pinned by tag and digest.
+  hostboard:
+    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    container_name: hostboard
+    depends_on:
+      - prometheus
+    ports:
+      - "8090:80"
+    volumes:
+      - /opt/monitoring/hostboard/html:/usr/share/nginx/html:ro
+      - /opt/monitoring/hostboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

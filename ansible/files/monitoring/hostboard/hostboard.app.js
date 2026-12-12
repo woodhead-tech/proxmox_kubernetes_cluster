@@ -196,7 +196,8 @@
     g.appendChild(metric('RAM', HB.fmtPct(m.ram), S('ram', m.ram), { pct: m.ram, spark: histFor(h, 'ram'), lo: 0, hi: 100 }));
     if (h.hasNodeExporter) {
       g.appendChild(metric('Swap', HB.fmtPct(m.swap), S('swap', m.swap), { pct: m.swap, spark: histFor(h, 'swap'), lo: 0, hi: 100 }));
-      g.appendChild(metric('Load / core', HB.isNum(m.loadPerCore) ? HB.fmtLoad(m.loadPerCore) : 'n/a', S('loadPerCore', m.loadPerCore), { pct: HB.isNum(m.loadPerCore) ? Math.min(100, (m.loadPerCore / 2) * 100) : null }));
+      // load is only meaningful on hypervisors (inside an LXC it is the node's load, see hostboard.logic.js)
+      if (h.kind === 'hypervisor') g.appendChild(metric('Load / core', HB.isNum(m.loadPerCore) ? HB.fmtLoad(m.loadPerCore) : 'n/a', S('loadPerCore', m.loadPerCore), { pct: HB.isNum(m.loadPerCore) ? Math.min(100, (m.loadPerCore / 2) * 100) : null }));
     }
     var net = (HB.isNum(m.rx) || HB.isNum(m.tx)) ? '↓' + HB.fmtRate(m.rx) + ' ↑' + HB.fmtRate(m.tx) : 'n/a';
     // full-width: "down 232 KB/s up 334 KB/s" does not fit in half a card and ran into the next label
@@ -310,7 +311,7 @@
       var sel = '{job="node-exporter",instance="' + ni + '"}';
       q.ram = ['RAM %', '100 * (1 - node_memory_MemAvailable_bytes' + sel + ' / node_memory_MemTotal_bytes' + sel + ')', 0, 100, HB.fmtPct];
       q.swap = ['Swap %', '100 * (1 - node_memory_SwapFree_bytes' + sel + ' / node_memory_SwapTotal_bytes' + sel + ')', 0, 100, HB.fmtPct];
-      q.load = ['Load (1m)', 'node_load1' + sel, 0, null, HB.fmtLoad];
+      if (h.kind === 'hypervisor') q.load = ['Load (1m)', 'node_load1' + sel, 0, null, HB.fmtLoad]; // in an LXC this is the node's load
       if (h.kind === 'hypervisor') q.temp = ['Hottest sensor', 'max(node_hwmon_temp_celsius' + sel + ')', 20, 100, HB.fmtTemp];
       q.net = ['Network (rx+tx)', 'sum(rate(node_network_receive_bytes_total{job="node-exporter",instance="' + ni + '",device=~"(en.*|eth.*|nic[0-9]+)"}[2m]) + rate(node_network_transmit_bytes_total{job="node-exporter",instance="' + ni + '",device=~"(en.*|eth.*|nic[0-9]+)"}[2m]))', 0, null, HB.fmtRate];
     } else {

@@ -189,3 +189,18 @@ test('if node info is missing entirely, no guest is hidden (a failed query must 
   assert.ok(byName(hosts, 'zigbee2mqtt'));
   assert.ok(byName(hosts, 'netbox'));
 });
+
+test('REGRESSION: container load average is NOT used (inside an LXC it is the node\'s load, so it false-alarmed on idle containers)', () => {
+  const f = fixture();
+  f.ne.load.netbox = 2.5;          // what the container reports: really tower1's load
+  f.ne.load['traefik-gw'] = 2.5;
+  const hosts = HB.buildHosts(f);
+  for (const name of ['netbox', 'traefik']) {
+    const h = byName(hosts, name);
+    assert.equal(h.metrics.load, undefined, name + ' must not carry a load figure');
+    assert.equal(h.metrics.loadPerCore, undefined);
+    assert.equal(h.severity, SEV.OK, name + ' is idle by CPU and must not warn on host load');
+  }
+  const hyp = byName(hosts, 'thinkcentre1');
+  assert.equal(hyp.metrics.load, 1.2, 'hypervisor load is real and is kept');
+});

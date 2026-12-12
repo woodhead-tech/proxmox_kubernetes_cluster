@@ -155,7 +155,9 @@
         m.ram = (pve.memUsed[h.id] / pve.memSize[h.id]) * 100; src.ram = 'proxmox';
       }
       if (has(ne.swap)) m.swap = ne.swap[inst];
-      if (has(ne.load)) {
+      // Load average: hypervisors only. Inside an LXC node_load1 is the NODE's load average (lxcfs does not virtualize it): every
+      // container on a node reports the same number whatever it is doing (a 0%-CPU container showed 1.14 per core and false-alarmed).
+      if (h.kind === 'hypervisor' && has(ne.load)) {
         m.load = ne.load[inst];
         var cores = has(ne.cores) ? ne.cores[inst] : null;
         m.cores = cores;
