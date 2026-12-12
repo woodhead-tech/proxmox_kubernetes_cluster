@@ -1,0 +1,200 @@
+# alerts_test.yml - promtool unit tests for the rules changed on 2026-12-11.
+# Run: promtool test rules ansible/files/monitoring/prometheus/tests/alerts_test.yml
+# (lives outside rules/ on purpose: Prometheus loads rules/*.yml and must not see this.)
+rule_files:
+  - ../rules/alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The dead-man's switch must always fire.
+  - interval: 1m
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels:
+              severity: none
+            exp_annotations:
+              summary: "Dead-man's switch (always firing by design)"
+              description: "Always-firing heartbeat. If the external check reports it missing, the monitoring stack is not delivering alerts."
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#meta"
+
+  # pve-exporter reports every storage from EACH of 4 nodes. Four copies of one storage
+  # must yield ONE alert (max by id), and a storage with size 0 must never alert.
+  - interval: 1m
+    input_series:
+      - series: 'pve_disk_usage_bytes{id="storage/tower1/local-lvm", instance="192.168.86.29"}'
+        values: '85x20'
+      - series: 'pve_disk_size_bytes{id="storage/tower1/local-lvm", instance="192.168.86.29"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{id="storage/tower1/local-lvm", instance="192.168.86.30"}'
+        values: '85x20'
+      - series: 'pve_disk_size_bytes{id="storage/tower1/local-lvm", instance="192.168.86.30"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{id="storage/tower1/local-lvm", instance="192.168.86.31"}'
+        values: '85x20'
+      - series: 'pve_disk_size_bytes{id="storage/tower1/local-lvm", instance="192.168.86.31"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{id="storage/tower1/local-lvm", instance="192.168.86.130"}'
+        values: '85x20'
+      - series: 'pve_disk_size_bytes{id="storage/tower1/local-lvm", instance="192.168.86.130"}'
+        values: '100x20'
+      # size 0 (unreported) would divide to +Inf without the `> 0` guard
+      - series: 'pve_disk_usage_bytes{id="storage/tower1/empty", instance="192.168.86.29"}'
+        values: '5x20'
+      - series: 'pve_disk_size_bytes{id="storage/tower1/empty", instance="192.168.86.29"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PveStorageHigh
+        exp_alerts:
+          - exp_labels:
+              id: storage/tower1/local-lvm
+              severity: warning
+            exp_annotations:
+              summary: "Proxmox storage storage/tower1/local-lvm is 85% full"
+              description: "Storage storage/tower1/local-lvm has been above 80% for 10 minutes. A full thin pool (local-lvm) goes read-only and takes every guest disk on it down."
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+      # 85% is below the critical threshold
+      - eval_time: 15m
+        alertname: PveStorageCritical
+        exp_alerts: []
+
+  # 5xx from the catch-all error-pages backend (bots hitting unknown hosts) must not trip
+  # the error-rate alert; 5xx from a real service must.
+  - interval: 1m
+    input_series:
+      - series: 'traefik_service_requests_total{service="error-pages@file", code="502"}'
+        values: '0+60x20'
+      - series: 'traefik_service_requests_total{service="grafana@file", code="200"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TraefikHighErrorRate
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'traefik_service_requests_total{service="grafana@file", code="502"}'
+        values: '0+60x20'
+      - series: 'traefik_service_requests_total{service="grafana@file", code="200"}'
+        values: '0+60x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TraefikHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Traefik high error rate (50.0% 5xx)"
+              description: "More than 5% of Traefik requests are returning 5xx errors."
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#traefik"
+
+  # A renewed cert sits beside the superseded one in Traefik's store. The newest cert per
+  # name decides, so 13d + 73d must NOT alert; only the old cert alone must.
+  - interval: 1m
+    input_series:
+      - series: 'traefik_tls_certs_not_after{cn="*.woodhead.tech", sans="*.woodhead.tech", serial="old"}'
+        values: '1123200x20'   # 13 days after t=0
+      - series: 'traefik_tls_certs_not_after{cn="*.woodhead.tech", sans="*.woodhead.tech", serial="new"}'
+        values: '6307200x20'   # 73 days after t=0
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TlsCertExpiringSoon
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'traefik_tls_certs_not_after{cn="*.woodhead.tech", sans="*.woodhead.tech", serial="old"}'
+        values: '1123200x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TlsCertExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              cn: "*.woodhead.tech"
+              sans: "*.woodhead.tech"
+            exp_annotations:
+              summary: "TLS cert expiring in 13 days"
+              description: "A Traefik TLS certificate will expire within 14 days. Check ACME renewal."
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#traefik"
+
+  # K8s API VIP probe down for 3m -> critical.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-tls-cert", instance="192.168.86.100:6443"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: KubeAPIDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-tls-cert
+              instance: "192.168.86.100:6443"
+            exp_annotations:
+              summary: "Kubernetes API VIP 192.168.86.100:6443 is not accepting connections"
+              description: "TLS probe to the K8s API VIP has failed for 3 minutes. Check the control plane VM (talos-cp-0) and run `make health`."
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#kubernetes"
+
+  # Sustained OSD latency fires once (two mgr instances export the same series); a brief
+  # spike must not.
+  - interval: 1m
+    input_series:
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.29:9283"}'
+        values: '150x60'
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.30:9283"}'
+        values: '150x60'
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.1", instance="192.168.86.30:9283"}'
+        values: '12x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: CephOsdLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              ceph_daemon: osd.0
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
+              summary: "Ceph osd.0 commit latency 150ms (15m avg)"
+              description: "osd.0 has averaged over 100ms commit latency for 25 minutes (normal is ~12ms). Client writes wait for the slowest replica. Check the device with smartctl and iostat on its host."
+  - interval: 1m
+    input_series:
+      # one 3-minute spike in an otherwise normal series
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.29:9283"}'
+        values: '12x10 600 600 600 12x47'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: CephOsdLatencyHigh
+        exp_alerts: []
+
+  # An outage of an Authentik-gated (-auth) or self-signed (-insecure) service must alert.
+  # Those jobs were missing from the ServiceDown regex, so they could fail silently.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-https-auth", instance="https://grafana.woodhead.tech"}'
+        values: '0x10'
+      - series: 'probe_success{job="blackbox-https-insecure", instance="https://192.168.86.49:8007"}'
+        values: '0x10'
+      - series: 'probe_success{job="blackbox-https-auth", instance="https://sonarr.woodhead.tech"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-https-auth
+              instance: "https://grafana.woodhead.tech"
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
+              summary: "Service down: https://grafana.woodhead.tech"
+              description: "HTTP probe to https://grafana.woodhead.tech has been failing for over 2 minutes."
+          - exp_labels:
+              severity: critical
+              job: blackbox-https-insecure
+              instance: "https://192.168.86.49:8007"
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
+              summary: "Service down: https://192.168.86.49:8007"
+              description: "HTTP probe to https://192.168.86.49:8007 has been failing for over 2 minutes."

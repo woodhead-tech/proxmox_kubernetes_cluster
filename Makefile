@@ -31,7 +31,7 @@
         patch-proxmox patch-lxc patch-docker patch-docker-monday patch-docker-tuesday \
         patch-docker-wednesday patch-docker-thursday patch-docker-friday \
         patch-pi upgrade-plex destroy clean help \
-        docs-build docs-dev resume-build consulting-build consulting alertmind booth \
+        docs-build docs-dev resume-build consulting-build consulting booth \
         group-status group-start group-stop watchdog
 
 TERRAFORM_DIR := terraform
@@ -65,7 +65,9 @@ prepare-truenas: ## Download TrueNAS Scale ISO to Proxmox host
 # ===== Phase 1: DDNS =====
 
 ddns: ## Deploy Cloudflare DDNS updater to Proxmox host
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-ddns.yml
+	@# Optional heartbeat URL comes from the Vaultwarden note 'Healthchecks DDNS Ping URL', via env.
+	cd $(ANSIBLE_DIR) && HEALTHCHECKS_DDNS_URL="$${HEALTHCHECKS_DDNS_URL:-$$(bw get notes 'Healthchecks DDNS Ping URL' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-ddns.yml
 
 # ===== Terraform (VMs + LXCs) =====
 
@@ -158,11 +160,15 @@ node-exporter: ## Install prometheus-node-exporter on all LXC containers and hot
 		'curl -s -o /dev/null -w "Prometheus reload: %{http_code}\n" -X POST http://localhost:9090/-/reload'
 
 monitoring: ## Deploy monitoring stack (Prometheus, Grafana, Alertmanager, Dexcom) into its LXC
-	@# Usage: make monitoring DISCORD_WEBHOOK=https://... GRAFANA_PASSWORD=... PVE_USER=monitoring@pve PVE_TOKEN_NAME=prometheus PVE_TOKEN_VALUE=...
+	@# Usage: make monitoring [DISCORD_WEBHOOK=https://...] GRAFANA_PASSWORD=... PVE_USER=monitoring@pve PVE_TOKEN_NAME=prometheus PVE_TOKEN_VALUE=...
 	@# Dexcom: make monitoring DEXCOM_USERNAME=user DEXCOM_PASSWORD=pass HA_GLUCOSE_WEBHOOK=http://192.168.86.41:8123/api/webhook/<id>
 	@# Gutgrinda: make monitoring HA_TOKEN=<long-lived-token>  (writes /etc/prometheus/ha_token for HA scrape)
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-monitoring.yml \
-		$(if $(DISCORD_WEBHOOK),--extra-vars "discord_webhook=$(DISCORD_WEBHOOK)") \
+	@# DISCORD_WEBHOOK is passed via the environment (never on the command line, so make
+	@# does not echo it): taken from the make var / env if set, else Vaultwarden (needs BW_SESSION).
+	@# HEALTHCHECKS_WATCHDOG_URL (optional) comes from the Vaultwarden note 'Healthchecks Watchdog Ping URL'.
+	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		HEALTHCHECKS_WATCHDOG_URL="$${HEALTHCHECKS_WATCHDOG_URL:-$$(bw get notes 'Healthchecks Watchdog Ping URL' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-monitoring.yml \
 		$(if $(GRAFANA_PASSWORD),--extra-vars "grafana_password=$(GRAFANA_PASSWORD)") \
 		$(if $(PVE_USER),--extra-vars "pve_user=$(PVE_USER) pve_token_name=$(PVE_TOKEN_NAME) pve_token_value=$(PVE_TOKEN_VALUE)") \
 		$(if $(DEXCOM_USERNAME),--extra-vars "dexcom_username=$(DEXCOM_USERNAME) dexcom_password=$(DEXCOM_PASSWORD)") \
@@ -313,29 +319,11 @@ static-sites: ## Migrate static sites (docs/resume/homelab/consulting/landing/v2
 	@echo "Migration complete. Next: remove static site services from"
 	@echo "ansible/files/monitoring/docker-compose.yml, then run: make monitoring"
 
-watchdog: ## Deploy homelab watchdog (DISCORD_WEBHOOK=)
-	@if [ -z "$(DISCORD_WEBHOOK)" ]; then \
-		echo "Error: DISCORD_WEBHOOK is required"; \
-		echo "Usage: make watchdog DISCORD_WEBHOOK=https://discord.com/api/webhooks/..."; \
-		exit 1; \
-	fi
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-watchdog.yml \
-		--extra-vars "discord_webhook=$(DISCORD_WEBHOOK)"
-
-alertmind: ## Deploy alertmind AI alert triage — NOT included in 'make monitoring'; must be run separately (ANTHROPIC_API_KEY= DISCORD_WEBHOOK= SLACK_WEBHOOK= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= WHATSAPP_FROM= WHATSAPP_TO=)
-	@if [ -z "$(ANTHROPIC_API_KEY)" ]; then \
-		echo "Error: ANTHROPIC_API_KEY is required"; \
-		echo "Usage: make alertmind ANTHROPIC_API_KEY=sk-ant-... DISCORD_WEBHOOK=https://..."; \
-		exit 1; \
-	fi
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-alertmind.yml \
-		--extra-vars "anthropic_api_key=$(ANTHROPIC_API_KEY)" \
-		$(if $(DISCORD_WEBHOOK),--extra-vars "discord_webhook_url=$(DISCORD_WEBHOOK)") \
-		$(if $(SLACK_WEBHOOK),--extra-vars "slack_webhook_url=$(SLACK_WEBHOOK)") \
-		$(if $(TWILIO_ACCOUNT_SID),--extra-vars "twilio_account_sid=$(TWILIO_ACCOUNT_SID)") \
-		$(if $(TWILIO_AUTH_TOKEN),--extra-vars "twilio_auth_token=$(TWILIO_AUTH_TOKEN)") \
-		$(if $(WHATSAPP_FROM),--extra-vars "whatsapp_from=$(WHATSAPP_FROM)") \
-		$(if $(WHATSAPP_TO),--extra-vars "whatsapp_to=$(WHATSAPP_TO)")
+watchdog: ## Deploy homelab watchdog (webhook from Vaultwarden, or DISCORD_WEBHOOK=)
+	@# Webhook goes through the environment, not --extra-vars, so make never echoes it.
+	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		HEALTHCHECKS_HOMELAB_WATCHDOG_URL="$${HEALTHCHECKS_HOMELAB_WATCHDOG_URL:-$$(bw get notes 'Healthchecks Homelab Watchdog Ping URL' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-watchdog.yml
 
 booth: ## Deploy photo booth server to monitoring LXC at booth.woodhead.tech (GEMINI_API_KEY= optional)
 	@echo "==> Syncing booth source to monitoring LXC..."

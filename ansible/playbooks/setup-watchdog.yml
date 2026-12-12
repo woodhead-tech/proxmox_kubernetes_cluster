@@ -2,14 +2,17 @@
 # Deploy homelab watchdog to monitoring LXC (192.168.86.25).
 # Runs all health checks every 5 minutes via cron, notifies Discord on issues.
 #
-# Required vars:
-#   discord_webhook   — Discord webhook URL for watchdog notifications
+# Required:
+#   discord_webhook   — Discord webhook URL for watchdog notifications. Taken from env
+#                       DISCORD_WEBHOOK (make watchdog reads it from Vaultwarden) so it never
+#                       appears on a command line; --extra-vars still overrides.
 #
 # Optional vars:
 #   ceph_slow_op_age_seconds  (default: 1800)
 #   nfs_check_timeout         (default: 15)
 #
 # Usage:
+#   make watchdog            (webhook from Vaultwarden, needs BW_SESSION)
 #   make watchdog DISCORD_WEBHOOK=https://discord.com/api/webhooks/...
 
 - name: Deploy homelab watchdog
@@ -18,6 +21,32 @@
     watchdog_dest: /opt/watchdog
     log_dir: /var/log/watchdog
     maintenance_dir: /opt/watchdog/maintenance
+    discord_webhook: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
+    # Optional heartbeat ping URL (healthchecks.io); empty disables it. make watchdog pulls it
+    # from Vaultwarden into env HEALTHCHECKS_HOMELAB_WATCHDOG_URL.
+    healthchecks_homelab_watchdog_url: "{{ lookup('env', 'HEALTHCHECKS_HOMELAB_WATCHDOG_URL') }}"
+
+  pre_tasks:
+    - name: Require a Discord webhook (the watchdog posts directly to Discord)
+      ansible.builtin.assert:
+        that:
+          - discord_webhook | length > 0
+          - discord_webhook is match('^https://(ptb\\.|canary\\.)?discord(app)?\\.com/api/webhooks/')
+        fail_msg: >-
+          discord_webhook is empty or malformed. Run via 'make watchdog' with BW_SESSION set,
+          or export DISCORD_WEBHOOK.
+        quiet: true   # no variable values in the output; fail_msg stays visible (no no_log here)
+
+    # The heartbeat URL comes from env (make pulls it from Vaultwarden). Without it this deploy
+    # rewrites config.env with an empty HC_PING_URL and the watchdog heartbeat goes silent.
+    - name: Warn if the heartbeat URL is empty (the watchdog heartbeat will be disabled)
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: HEALTHCHECKS_HOMELAB_WATCHDOG_URL is empty, so this deploy DISABLES the watchdog
+          heartbeat (healthchecks.io will alert in about 10 minutes). Run via 'make watchdog' with
+          BW_SESSION set, or export HEALTHCHECKS_HOMELAB_WATCHDOG_URL ('Healthchecks Homelab
+          Watchdog Ping URL' in Vaultwarden).
+      when: healthchecks_homelab_watchdog_url | length == 0
 
   tasks:
     - name: Install dependencies
@@ -39,6 +68,7 @@
         - "{{ watchdog_dest }}/lib"
         - "{{ maintenance_dir }}"
         - "{{ log_dir }}"
+        - /var/lib/watchdog/state   # notification dedupe state (see lib/notify.sh)
 
     - name: Deploy SSH key for watchdog remote checks
       ansible.builtin.copy:
@@ -72,6 +102,7 @@
         mode: "0640"
         owner: root
         group: root
+      no_log: true  # rendered file embeds the Discord webhook
 
     - name: Set up logrotate
       ansible.builtin.copy:
