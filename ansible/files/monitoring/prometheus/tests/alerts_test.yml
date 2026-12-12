@@ -167,3 +167,34 @@ tests:
       - eval_time: 40m
         alertname: CephOsdLatencyHigh
         exp_alerts: []
+
+  # An outage of an Authentik-gated (-auth) or self-signed (-insecure) service must alert.
+  # Those jobs were missing from the ServiceDown regex, so they could fail silently.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-https-auth", instance="https://grafana.woodhead.tech"}'
+        values: '0x10'
+      - series: 'probe_success{job="blackbox-https-insecure", instance="https://192.168.86.49:8007"}'
+        values: '0x10'
+      - series: 'probe_success{job="blackbox-https-auth", instance="https://sonarr.woodhead.tech"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-https-auth
+              instance: "https://grafana.woodhead.tech"
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
+              summary: "Service down: https://grafana.woodhead.tech"
+              description: "HTTP probe to https://grafana.woodhead.tech has been failing for over 2 minutes."
+          - exp_labels:
+              severity: critical
+              job: blackbox-https-insecure
+              instance: "https://192.168.86.49:8007"
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
+              summary: "Service down: https://192.168.86.49:8007"
+              description: "HTTP probe to https://192.168.86.49:8007 has been failing for over 2 minutes."

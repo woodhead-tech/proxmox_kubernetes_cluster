@@ -307,7 +307,7 @@ scrape_configs:
           - https://sonarr.woodhead.tech       # Sonarr
           - https://radarr.woodhead.tech       # Radarr
           - https://request.woodhead.tech      # Overseerr
-          - https://kanboard.woodhead.tech     # Kanboard (if routed)
+          - https://tasks.woodhead.tech        # Kanboard (route host is tasks., not kanboard.; the old target failed unnoticed)
           - https://hermes.woodhead.tech       # Hermes dashboard
           - https://netbox.woodhead.tech       # NetBox DCIM/IPAM (Authentik-gated)
           # - https://claude.woodhead.tech       # Claude Code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned

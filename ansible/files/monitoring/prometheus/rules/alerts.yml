@@ -34,9 +34,12 @@ groups:
           summary: "Keystone service down: lab.woodhead.tech not reachable"
           description: "HTTPS probe to lab.woodhead.tech has been failing for 2 minutes. Traefik routing or TLS may be broken."
 
-      # Service HTTP probe has failed for 2+ minutes
+      # Service HTTP probe has failed for 2+ minutes.
+      # All four HTTP probe jobs are covered. The Authentik-gated (-auth) and self-signed
+      # (-insecure) jobs were missing from this regex, so a dead Kanboard probe sat failing
+      # for 12h+ and an outage of any of those services would have been silent.
       - alert: ServiceDown
-        expr: probe_success{job=~"blackbox-http|blackbox-https"} == 0
+        expr: probe_success{job=~"blackbox-http|blackbox-https|blackbox-https-auth|blackbox-https-insecure"} == 0
         for: 2m
         labels:
           severity: critical
@@ -58,7 +61,7 @@ groups:
 
       # Service responding slowly (>3s response time)
       - alert: ServiceSlowResponse
-        expr: probe_duration_seconds{job=~"blackbox-http|blackbox-https"} > 3
+        expr: probe_duration_seconds{job=~"blackbox-http|blackbox-https|blackbox-https-auth|blackbox-https-insecure"} > 3
         for: 5m
         labels:
           severity: warning
