@@ -203,17 +203,6 @@ services:
       - NUT_EXPORTER_PASSWORD=nutprometheus
     restart: unless-stopped
 
-  # NUT Exporter for zotac UPS (CyberPower CST135UC2)
-  nut-exporter-zotac:
-    image: druggeri/nut_exporter@sha256:276460d141c732772f8b1fcd785a7de272473e6d39fd85c32b163efc2999cb9a  # no release tag reports a version; pinned by digest
-    container_name: nut-exporter-zotac
-    network_mode: host
-    command: ["--web.listen-address=:9197", "--nut.server=192.168.86.147"]
-    environment:
-      - NUT_EXPORTER_USERNAME=prometheus
-      - NUT_EXPORTER_PASSWORD=nutprometheus
-    restart: unless-stopped
-
   # --- Loki: Log Aggregation (v2 -- uncomment when ready) ---
   # Centralized log storage. Requires Promtail agents on each LXC/VM.
   # Deferred to reduce initial complexity.

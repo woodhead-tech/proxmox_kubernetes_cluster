@@ -22,6 +22,9 @@
     log_dir: /var/log/watchdog
     maintenance_dir: /opt/watchdog/maintenance
     discord_webhook: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
+    # Optional heartbeat ping URL (healthchecks.io); empty disables it. make watchdog pulls it
+    # from Vaultwarden into env HEALTHCHECKS_HOMELAB_WATCHDOG_URL.
+    healthchecks_homelab_watchdog_url: "{{ lookup('env', 'HEALTHCHECKS_HOMELAB_WATCHDOG_URL') }}"
 
   pre_tasks:
     - name: Require a Discord webhook (the watchdog posts directly to Discord)
@@ -55,6 +58,7 @@
         - "{{ watchdog_dest }}/lib"
         - "{{ maintenance_dir }}"
         - "{{ log_dir }}"
+        - /var/lib/watchdog/state   # notification dedupe state (see lib/notify.sh)
 
     - name: Deploy SSH key for watchdog remote checks
       ansible.builtin.copy:

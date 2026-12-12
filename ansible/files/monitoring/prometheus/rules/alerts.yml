@@ -590,3 +590,16 @@ groups:
           runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
           summary: "Ceph health is {{ if eq (printf \"%.0f\" $value) \"2\" }}ERR{{ else }}WARN{{ end }}"
           description: "Ceph has not been HEALTH_OK for 30 minutes. Run ceph health detail."
+
+      # Sustained OSD commit latency. osd.0 sits on a consumer QLC SSD (Samsung 860 QVO) that
+      # stalls under Ceph's sync writes: 72h of data showed one 20 min episode averaging 329ms
+      # (typical is ~12ms on all OSDs). max by: two mgrs export the same series.
+      - alert: CephOsdLatencyHigh
+        expr: max by (ceph_daemon) (avg_over_time(ceph_osd_commit_latency_ms[15m])) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
+          summary: "Ceph {{ $labels.ceph_daemon }} commit latency {{ $value | printf \"%.0f\" }}ms (15m avg)"
+          description: "{{ $labels.ceph_daemon }} has averaged over 100ms commit latency for 25 minutes (normal is ~12ms). Client writes wait for the slowest replica. Check the device with smartctl and iostat on its host."

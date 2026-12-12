@@ -65,7 +65,9 @@ prepare-truenas: ## Download TrueNAS Scale ISO to Proxmox host
 # ===== Phase 1: DDNS =====
 
 ddns: ## Deploy Cloudflare DDNS updater to Proxmox host
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-ddns.yml
+	@# Optional heartbeat URL comes from the Vaultwarden note 'Healthchecks DDNS Ping URL', via env.
+	cd $(ANSIBLE_DIR) && HEALTHCHECKS_DDNS_URL="$${HEALTHCHECKS_DDNS_URL:-$$(bw get notes 'Healthchecks DDNS Ping URL' 2>/dev/null)}" \
+		ansible-playbook playbooks/setup-ddns.yml
 
 # ===== Terraform (VMs + LXCs) =====
 
@@ -326,6 +328,7 @@ static-sites: ## Migrate static sites (docs/resume/homelab/consulting/landing/v2
 watchdog: ## Deploy homelab watchdog (webhook from Vaultwarden, or DISCORD_WEBHOOK=)
 	@# Webhook goes through the environment, not --extra-vars, so make never echoes it.
 	cd $(ANSIBLE_DIR) && DISCORD_WEBHOOK="$${DISCORD_WEBHOOK:-$$(bw get notes 'Discord Webhook (Homelab Alerts)' 2>/dev/null)}" \
+		HEALTHCHECKS_HOMELAB_WATCHDOG_URL="$${HEALTHCHECKS_HOMELAB_WATCHDOG_URL:-$$(bw get notes 'Healthchecks Homelab Watchdog Ping URL' 2>/dev/null)}" \
 		ansible-playbook playbooks/setup-watchdog.yml
 
 booth: ## Deploy photo booth server to monitoring LXC at booth.woodhead.tech (GEMINI_API_KEY= optional)

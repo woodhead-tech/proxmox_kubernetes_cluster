@@ -77,6 +77,12 @@ is faulting. Check the UPS dashboard in Grafana and expect shutdown ordering to 
 on its host. `CephMetricsMissing` means the active mgr moved or its prometheus module is off; both mgr
 hosts are scraped. The watchdog (`make watchdog`) also restarts OSDs with long-stuck slow ops.
 
+`CephOsdLatencyHigh` / the BlueStore slow-op warning: osd.0 is a consumer QLC SSD (Samsung 860 QVO 1TB,
+thinkcentre1 `/dev/sda`) that stalls under Ceph's sync writes. As of 2026-12-11 SMART is clean (0 reallocated,
+0 uncorrectable, no kernel I/O errors) and typical latency matches the other OSDs, so the standing
+`BLUESTORE_SLOW_OP_ALERT` is a performance trait, not a failing disk. `smartctl -a /dev/sda`, `journalctl -k | grep sda`,
+and `ceph osd perf` tell you if that changes. Replace it with a power-loss-protected SSD if latency episodes become frequent.
+
 ## storage
 - `PveStorageHigh` / `PveStorageCritical`: `pvesm status` on the node. `local-lvm` is the LVM thin
   pool: a full pool goes read-only and takes every guest disk with it. Do not wait for 100%. See

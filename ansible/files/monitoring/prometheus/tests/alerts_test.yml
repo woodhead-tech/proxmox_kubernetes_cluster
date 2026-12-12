@@ -136,3 +136,34 @@ tests:
               summary: "Kubernetes API VIP 192.168.86.100:6443 is not accepting connections"
               description: "TLS probe to the K8s API VIP has failed for 3 minutes. Check the control plane VM (talos-cp-0) and run `make health`."
               runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#kubernetes"
+
+  # Sustained OSD latency fires once (two mgr instances export the same series); a brief
+  # spike must not.
+  - interval: 1m
+    input_series:
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.29:9283"}'
+        values: '150x60'
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.30:9283"}'
+        values: '150x60'
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.1", instance="192.168.86.30:9283"}'
+        values: '12x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: CephOsdLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              ceph_daemon: osd.0
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
+              summary: "Ceph osd.0 commit latency 150ms (15m avg)"
+              description: "osd.0 has averaged over 100ms commit latency for 25 minutes (normal is ~12ms). Client writes wait for the slowest replica. Check the device with smartctl and iostat on its host."
+  - interval: 1m
+    input_series:
+      # one 3-minute spike in an otherwise normal series
+      - series: 'ceph_osd_commit_latency_ms{ceph_daemon="osd.0", instance="192.168.86.29:9283"}'
+        values: '12x10 600 600 600 12x47'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: CephOsdLatencyHigh
+        exp_alerts: []
