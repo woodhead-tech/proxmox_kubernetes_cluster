@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Host Board</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Host Board</h1>
+    <div id="summary" class="chips" aria-live="polite"></div>
+    <div id="alerts" class="alerts" aria-live="polite"></div>
+    <div class="controls">
+      <input id="filter" type="search" placeholder="Filter hosts" aria-label="Filter hosts" autocomplete="off">
+      <label class="check"><input id="problemsOnly" type="checkbox"> Problems only</label>
+      <button id="pause" type="button" aria-pressed="false">Pause</button>
+      <span id="updated" class="muted" aria-live="off"></span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden></div>
+  <main id="board" aria-label="Hosts"></main>
+
+  <aside id="detail" class="detail" hidden aria-label="Host detail">
+    <div class="detail-head">
+      <h2 id="detailTitle"></h2>
+      <span id="detailSub" class="muted"></span>
+      <button id="detailClose" type="button" aria-label="Close detail">Close</button>
+    </div>
+    <div id="detailBody" class="detail-body"></div>
+  </aside>
+
+  <noscript><p class="banner">This page needs JavaScript to read live metrics.</p></noscript>
+  <script src="hostboard.logic.js"></script>
+  <script src="hostboard.app.js"></script>
+</body>
+</html>

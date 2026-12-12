@@ -1,0 +1,105 @@
+---
+# setup-hypervisor-exporter.yml - install node-exporter on the Proxmox nodes
+#
+# Why: the four hypervisors (thinkcentre1-3, tower1) had only CPU and RAM from pve-exporter. There was no swap,
+# load, temperature or network data for the hosts that matter most, and thinkcentre1 was swapping 5 GB unnoticed
+# (see docs/runbooks/rebalance-2026-12-12.md). This also adds LVM thin-pool METADATA usage through the textfile
+# collector, which neither pve-exporter nor the data% alert covers.
+#
+# One node at a time (serial: 1), so a bad run can never touch two hypervisors. Idempotent. node-exporter is small
+# (~15 MB resident), but thinkcentre1 is memory-starved, so the play checks the install did not push it over.
+#
+# Usage:
+#   make hypervisor-exporter                      # all four, one by one
+#   cd ansible && ansible-playbook playbooks/setup-hypervisor-exporter.yml --check --diff    # dry run first
+#   cd ansible && ansible-playbook playbooks/setup-hypervisor-exporter.yml --limit pve3      # a single node
+- name: Install node-exporter on Proxmox hypervisors
+  hosts: proxmox
+  serial: 1
+  become: true
+  gather_facts: false
+
+  vars:
+    textfile_dir: /var/lib/prometheus/node-exporter
+    thinpool_script_src: "{{ playbook_dir }}/../files/hypervisor/lvm-thinpool-metrics.sh"
+
+  tasks:
+    # update_cache is off on purpose: Proxmox nodes carry the enterprise repo, whose index refresh fails without a
+    # subscription. The candidate version is already in the local package cache.
+    - name: Install prometheus-node-exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        update_cache: false
+
+    - name: Create the textfile collector directory
+      ansible.builtin.file:
+        path: "{{ textfile_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Point node-exporter at the textfile directory
+      ansible.builtin.copy:
+        dest: /etc/default/prometheus-node-exporter
+        content: |
+          # Managed by ansible (setup-hypervisor-exporter.yml)
+          ARGS="--collector.textfile.directory={{ textfile_dir }}"
+        mode: "0644"
+      notify: Restart node-exporter
+
+    - name: Install the thin-pool metrics collector
+      ansible.builtin.copy:
+        src: "{{ thinpool_script_src }}"
+        dest: /usr/local/bin/lvm-thinpool-metrics
+        mode: "0755"
+
+    - name: Refresh thin-pool metrics every minute
+      ansible.builtin.cron:
+        name: lvm-thinpool-metrics
+        user: root
+        job: "/usr/local/bin/lvm-thinpool-metrics"
+
+    - name: Write the first thin-pool metrics file now (so the first scrape has data)
+      ansible.builtin.command: /usr/local/bin/lvm-thinpool-metrics
+      changed_when: false
+
+    - name: Enable and start node-exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: started
+
+    # Apply a pending config change before the checks below
+    - name: Flush handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for node-exporter to listen on 9100
+      ansible.builtin.wait_for:
+        port: 9100
+        timeout: 30
+
+    - name: Verify the metrics we depend on are served (load, memory, swap, thin pool)
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        return_content: true
+      register: exporter_metrics
+      changed_when: false
+      failed_when: >-
+        'node_load1' not in exporter_metrics.content or
+        'node_memory_SwapFree_bytes' not in exporter_metrics.content or
+        'lvm_thinpool_data_percent' not in exporter_metrics.content
+
+    - name: Report memory after the install (this node may be tight on RAM)
+      ansible.builtin.shell: "free -m | awk '/Mem:/{printf \"%s MB available of %s MB\", $7, $2}'"
+      register: mem_after
+      changed_when: false
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: node-exporter serving; {{ mem_after.stdout }}"
+
+  handlers:
+    - name: Restart node-exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        state: restarted

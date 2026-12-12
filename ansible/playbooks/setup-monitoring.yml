@@ -197,6 +197,8 @@
         - nest-exporter/build
         - netmap
         - netmap/html
+        - hostboard
+        - hostboard/html
         - grafana/branding
 
 
@@ -392,6 +394,31 @@
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../netmap/index.html"
         dest: "{{ mon_base_dir }}/netmap/html/index.html"
+        owner: "{{ mon_user }}"
+        group: "{{ mon_user }}"
+        mode: "0644"
+      notify: Restart monitoring stack
+
+    # Host Board (compose service `hostboard`, :8090, https://hosts.woodhead.tech). Only the four web files go into
+    # the web root; nginx.conf is mounted separately, so it and the tests are never served.
+    - name: Copy Host Board web files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/hostboard/{{ item }}"
+        dest: "{{ mon_base_dir }}/hostboard/html/{{ item }}"
+        owner: "{{ mon_user }}"
+        group: "{{ mon_user }}"
+        mode: "0644"
+      loop:
+        - index.html
+        - style.css
+        - hostboard.logic.js
+        - hostboard.app.js
+      notify: Restart monitoring stack
+
+    - name: Copy Host Board nginx config
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/hostboard/nginx.conf"
+        dest: "{{ mon_base_dir }}/hostboard/nginx.conf"
         owner: "{{ mon_user }}"
         group: "{{ mon_user }}"
         mode: "0644"

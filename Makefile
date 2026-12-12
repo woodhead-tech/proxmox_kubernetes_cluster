@@ -161,6 +161,10 @@ node-exporter: ## Install prometheus-node-exporter on all LXC containers and hot
 	ssh -i ~/.ssh/id_ansible root@192.168.86.25 \
 		'curl -s -o /dev/null -w "Prometheus reload: %{http_code}\n" -X POST http://localhost:9090/-/reload'
 
+hypervisor-exporter: ## Install node-exporter (+ thin-pool metadata metrics) on the Proxmox nodes, one at a time
+	@# Dry run first: cd ansible && ansible-playbook playbooks/setup-hypervisor-exporter.yml --check --diff
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-hypervisor-exporter.yml
+
 monitoring: ## Deploy monitoring stack (Prometheus, Grafana, Alertmanager, Dexcom) into its LXC
 	@# Usage: make monitoring [DISCORD_WEBHOOK=https://...] GRAFANA_PASSWORD=... PVE_USER=monitoring@pve PVE_TOKEN_NAME=prometheus PVE_TOKEN_VALUE=...
 	@# Dexcom: make monitoring DEXCOM_USERNAME=user DEXCOM_PASSWORD=pass HA_GLUCOSE_WEBHOOK=http://192.168.86.41:8123/api/webhook/<id>
