@@ -77,11 +77,18 @@ is faulting. Check the UPS dashboard in Grafana and expect shutdown ordering to 
 on its host. `CephMetricsMissing` means the active mgr moved or its prometheus module is off; both mgr
 hosts are scraped. The watchdog (`make watchdog`) also restarts OSDs with long-stuck slow ops.
 
-`CephOsdLatencyHigh` / the BlueStore slow-op warning: osd.0 is a consumer QLC SSD (Samsung 860 QVO 1TB,
-thinkcentre1 `/dev/sda`) that stalls under Ceph's sync writes. As of 2026-12-11 SMART is clean (0 reallocated,
-0 uncorrectable, no kernel I/O errors) and typical latency matches the other OSDs, so the standing
-`BLUESTORE_SLOW_OP_ALERT` is a performance trait, not a failing disk. `smartctl -a /dev/sda`, `journalctl -k | grep sda`,
-and `ceph osd perf` tell you if that changes. Replace it with a power-loss-protected SSD if latency episodes become frequent.
+`CephOsdLatencyHigh` / the BlueStore slow-op warning: osd.0 (thinkcentre1 `/dev/sda`, a Samsung 860 QVO 1TB
+consumer QLC SSD) is the only OSD that flags slow ops. SMART is clean (0 reallocated, 0 uncorrectable, no kernel
+I/O errors) and typical latency matches the other OSDs. The slow ops are in the KV *commit* path
+(`slow_committed_kv_count` high) while `slow_aio_wait_count` is 0, so the device itself is not what is waiting.
+
+Leading suspect (not yet proven): **memory pressure on thinkcentre1**. As of 2026-12-12 it has 7.8 GB of RAM,
+17.9 GB allocated to guests, ~5 GB swapped out, and ~1.5 GB of osd.0 (plus part of the mon and mgr) paged out, with
+`osd_memory_target` at 4 GiB. Swap is on a separate NVMe, so it is not competing with the OSD's own disk. To
+confirm: line up latency episodes with swap-in activity (`vmstat 1`), then relieve the pressure (move or shrink a
+guest, add RAM) and see whether the slow ops stop. The earlier note here blaming the QLC drive was an assumption
+made before this was checked; only fall back to "replace the SSD" if the slow ops persist once memory is fixed.
+`smartctl -a /dev/sda`, `free -m`, `vmstat 1`, `ceph osd perf` tell you which way it goes.
 
 Ceph config that is NOT in git (it lives in the monitors' config database). The cluster-wide
 `bluestore_slow_ops_warn_threshold` is overridden to 10 (default is lower). On 2026-12-12 osd.0 got its own override
