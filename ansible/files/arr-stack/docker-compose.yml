@@ -26,7 +26,8 @@ services:
   # --- Prowlarr: Indexer Manager ---
   # Central indexer management. Sonarr/Radarr pull indexer configs from here.
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    # Pinned by digest 2026-12-12 so a pull never changes behaviour unreviewed; bump deliberately (version noted on each line).
+    image: lscr.io/linuxserver/prowlarr:latest@sha256:04be30163fbaf48d6aeee7b5893c9f6614ffbad6d853971df0d6dcdf01c7f104  # 2.7.0.5723-ls166
     container_name: prowlarr
     environment:
       - PUID=1000
@@ -41,7 +42,7 @@ services:
   # --- Sonarr: TV Show Management ---
   # Monitors RSS feeds, searches indexers, manages TV library.
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: lscr.io/linuxserver/sonarr:latest@sha256:48e36b608b461273b9dae857725cd0561a127f2c694b687318f6d0c5ce63e5c9  # 4.0.20.3014-ls1
     container_name: sonarr
     environment:
       - PUID=1000
@@ -58,7 +59,7 @@ services:
   # --- Radarr: Movie Management ---
   # Same as Sonarr but for movies.
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: lscr.io/linuxserver/radarr:latest@sha256:084b3b2ab1d0ef930660727259546a241f2bdf67c9ed085d54bf1486a6887c9b  # 6.4.4.10685-ls324
     container_name: radarr
     environment:
       - PUID=1000
@@ -75,7 +76,7 @@ services:
   # --- Bazarr: Subtitle Management ---
   # Automatically downloads subtitles for Sonarr/Radarr media.
   bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
+    image: lscr.io/linuxserver/bazarr:latest@sha256:946dc8c5bb5331418eac60050cf40a63cb8f66ac039841dda493870e3559799c  # v1.6.2-ls369
     container_name: bazarr
     environment:
       - PUID=1000
@@ -93,7 +94,7 @@ services:
   # User-facing portal for requesting movies/TV shows.
   # Integrates with Sonarr/Radarr to automatically fulfill requests.
   overseerr:
-    image: seerr/seerr:latest
+    image: seerr/seerr:latest@sha256:d8fab675b55ad293ded98fd71efcfd46054cbad9746534ae1cc4794a88c0b3be  # v3.5.1
     container_name: overseerr
     environment:
       - PUID=1000
@@ -117,7 +118,7 @@ services:
   # SECRETFILE var reads from mounted file, keeping the key out of git.
   # Public key, addresses, and endpoint are non-secret server config.
   gluetun:
-    image: qmcgaw/gluetun:latest
+    image: qmcgaw/gluetun:latest@sha256:c2ee4191762fca6b6a3c3359a731198a95d9c9af4db32d466e223bf3a84e779b  # built 2026-10-19, no version label
     container_name: gluetun
     cap_add:
       - NET_ADMIN
@@ -142,7 +143,7 @@ services:
 
   # --- SABnzbd: Usenet Downloader ---
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:latest
+    image: lscr.io/linuxserver/sabnzbd:latest@sha256:3ac1c9ea03bafa2588dd8acdcb809857bae305e71d2d90e11d689c78076a9c01  # 5.1.3-ls278
     container_name: sabnzbd
     network_mode: "service:gluetun"
     depends_on:
@@ -162,7 +163,7 @@ services:
   # Routes all torrent traffic through gluetun VPN (same killswitch as SABnzbd).
   # Web UI on port 8090. Default credentials: admin/adminadmin (change on first login).
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent:latest@sha256:75ecbb1c89ab7b0a21c4bde40b4820e4f1649d2d56d83b91913422155e8d2a5f  # 5.3.0_v2.1.2-ls485
     container_name: qbittorrent
     network_mode: "service:gluetun"
     depends_on:
@@ -181,7 +182,7 @@ services:
   # Used by Prowlarr to access indexers protected by Cloudflare DDoS challenges.
   # Prowlarr proxies requests through this service via its settings.
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: ghcr.io/flaresolverr/flaresolverr:latest@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767  # v3.5.2
     container_name: flaresolverr
     environment:
       - LOG_LEVEL=info
@@ -193,7 +194,7 @@ services:
   # --- Whisparr: Adult Movie Management ---
   # Collection manager for adult movies, fork of Radarr/Sonarr.
   whisparr:
-    image: ghcr.io/hotio/whisparr:latest
+    image: ghcr.io/hotio/whisparr:latest@sha256:6a56c01ac277e9706e75aacc0c4dd037a326cbf2d6f91faf31a738a81fdfab4f  # 2.2.0-release.231
     container_name: whisparr
     environment:
       - PUID=1000
@@ -213,7 +214,7 @@ services:
   # finished books into the Calibre library below via calibredb.
   # The universal-calibre mod installs calibre's CLI tools (calibredb, ebook-convert) at first start.
   lazylibrarian:
-    image: lscr.io/linuxserver/lazylibrarian:latest
+    image: lscr.io/linuxserver/lazylibrarian:latest@sha256:09690964959a179376cee3a3cf6f625c39a08e46390d7273138daf1cb822b6f1  # b6c55d01-ls382
     container_name: lazylibrarian
     environment:
       - PUID=1000
@@ -232,7 +233,7 @@ services:
   # Web UI over the Calibre library (metadata.db) that LazyLibrarian imports into.
   # OPDS feed at /opds lets e-readers (KOReader, Moon+ Reader, etc.) sync books.
   calibre-web:
-    image: lscr.io/linuxserver/calibre-web:latest
+    image: lscr.io/linuxserver/calibre-web:latest@sha256:470b4ed9a7d6ea1475fef17dbcf957cb60880910296d226bd0dca652c05f68ca  # 0.6.27-ls407
     container_name: calibre-web
     environment:
       - PUID=1000

@@ -12,7 +12,8 @@
 
 services:
   postgresql:
-    image: docker.io/library/postgres:16-alpine
+    # Database and cache pinned by digest 2026-12-12; a major version change here is a dump/restore, not a pull.
+    image: docker.io/library/postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
     container_name: authentik-postgres
     restart: unless-stopped
     healthcheck:
@@ -32,7 +33,7 @@ services:
       - "127.0.0.1:5432:5432"
 
   redis:
-    image: docker.io/library/redis:alpine
+    image: docker.io/library/redis:alpine@sha256:47b08295737773de3b711fb86f13ae802f5074e96a9a2d29f5f80164ac08c046
     container_name: authentik-redis
     command: --save "" --loglevel warning
     restart: unless-stopped

@@ -6,7 +6,8 @@
 
 services:
   kanboard:
-    image: kanboard/kanboard:latest
+    # Pinned by digest 2026-12-12 (image has no version label; built 2026-10-21).
+    image: kanboard/kanboard:latest@sha256:871435323da40b359baa64e41a58ba1c2ab14869c8e412d507cf7c3c3aeaf006
     container_name: kanboard
     ports:
       - "8000:80"

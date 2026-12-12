@@ -12,7 +12,8 @@
 
 services:
   vaultwarden:
-    image: vaultwarden/server:latest
+    # Pinned by digest 2026-12-12 so a pull never changes the password vault unreviewed.
+    image: vaultwarden/server:latest@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055  # 1.37.4
     container_name: vaultwarden
     restart: unless-stopped
     env_file: /opt/vaultwarden/.env
