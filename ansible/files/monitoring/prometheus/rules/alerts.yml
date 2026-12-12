@@ -73,16 +73,57 @@ groups:
   # --- Host Resources (via PVE Exporter or Node Exporter) ---
   - name: host_resources
     rules:
-      # CPU usage above 85% for 5 minutes
+      # CPU on the HYPERVISORS (node-exporter on the host itself is accurate).
+      # Containers are deliberately excluded: node-exporter inside an LXC reads a virtualized /proc/stat and
+      # reported 55-85% CPU for guests the hypervisor measured at 0.4-8% (12 of 13 hosts), so this alert was
+      # firing on noise. Guests are covered by GuestHighCpuUsage below.
       - alert: HighCpuUsage
-        expr: (1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100 > 85
-        for: 5m
+        expr: (1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle", role="hypervisor"}[5m]))) * 100 > 85
+        for: 10m
         labels:
           severity: warning
         annotations:
           runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
           summary: "High CPU: {{ $labels.instance }} ({{ $value | printf \"%.1f\" }}%)"
-          description: "CPU usage on {{ $labels.instance }} has been above 85% for 5 minutes."
+          description: "CPU usage on hypervisor {{ $labels.instance }} has been above 85% for 10 minutes."
+
+      # CPU of a container or VM as measured by Proxmox itself (pve-exporter), the authoritative source for guests.
+      # max by (id): every node reports every guest, so the same series appears four times.
+      - alert: GuestHighCpuUsage
+        expr: >-
+          100 * max by (id) (pve_cpu_usage_ratio{id=~"lxc/.*|qemu/.*"})
+          * on (id) group_left (name) max by (id, name) (pve_guest_info) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
+          summary: "High CPU: {{ $labels.name }} ({{ $value | printf \"%.0f\" }}% of its allotted CPU)"
+          description: "{{ $labels.name }} ({{ $labels.id }}) has used over 85% of its allotted CPU for 10 minutes, as measured by Proxmox."
+
+      # A hypervisor deep into swap is paging out working memory (thinkcentre1 had ~5 GB swapped, including Ceph).
+      # Set above today's level (~50% on the thinkcentres) so it fires on a regression, not on the known state.
+      - alert: HostSwapHigh
+        # A node with no swap gives 0/0 = NaN, and NaN > 60 is false, so no guard is needed (tested below).
+        expr: 100 * (1 - node_memory_SwapFree_bytes{role="hypervisor"} / node_memory_SwapTotal_bytes{role="hypervisor"}) > 60
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
+          summary: "Swap {{ $value | printf \"%.0f\" }}% used on {{ $labels.instance }}"
+          description: "Hypervisor {{ $labels.instance }} has had over 60% of its swap in use for an hour: it is short of RAM. See docs/runbooks/rebalance-2026-12-12.md."
+
+      # Hottest sensor on a hypervisor (CPU package, NVMe, ...). Typical here is 45-52 C.
+      - alert: HostTemperatureHigh
+        expr: max by (instance) (node_hwmon_temp_celsius{role="hypervisor"}) > 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
+          summary: "{{ $labels.instance }} is running hot ({{ $value | printf \"%.0f\" }} C)"
+          description: "The hottest sensor on {{ $labels.instance }} has been above 80 C for 10 minutes. Check airflow and fans."
 
       # Memory usage above 90% for 5 minutes
       - alert: HighMemoryUsage
@@ -555,6 +596,28 @@ groups:
           runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
           summary: "Proxmox API on {{ $labels.instance }} is slow ({{ $value | printf \"%.1f\" }}s avg scrape)"
           description: "Scrapes of {{ $labels.instance }} through pve-exporter average over 3s for 15 minutes; timeouts will drop PVE metrics. Check pveproxy/pvestatd load on that node."
+
+      # Thin-pool METADATA usage (textfile collector from make hypervisor-exporter). A thin pool whose metadata
+      # fills goes read-only exactly like a full data area, and neither pve-exporter nor PveStorageHigh sees it.
+      - alert: ThinPoolMetadataHigh
+        expr: lvm_thinpool_metadata_percent > 70
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Thin pool {{ $labels.vg }}/{{ $labels.pool }} metadata {{ $value | printf \"%.0f\" }}% on {{ $labels.instance }}"
+          description: "Metadata of the LVM thin pool on {{ $labels.instance }} is above 70%. Full metadata makes the pool read-only; see docs/runbooks/lvm-thin-pool-exhaustion.md."
+
+      - alert: ThinPoolMetadataCritical
+        expr: lvm_thinpool_metadata_percent > 85
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+          summary: "Thin pool {{ $labels.vg }}/{{ $labels.pool }} metadata CRITICAL {{ $value | printf \"%.0f\" }}% on {{ $labels.instance }}"
+          description: "Metadata of the LVM thin pool on {{ $labels.instance }} is above 85%: extend it now (lvextend --poolmetadatasize) before the pool goes read-only."
 
   # --- Ceph ---
   - name: ceph

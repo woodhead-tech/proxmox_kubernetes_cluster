@@ -96,6 +96,25 @@ scrape_configs:
       - targets: ["192.168.86.66:9100"]
         labels:
           instance: "netbox"
+      # Proxmox hypervisors (make hypervisor-exporter). role="hypervisor" separates real host metrics
+      # from the LXC ones: inside a container the CPU figure from node-exporter is NOT reliable (see
+      # alerts.yml HighCpuUsage), but on the hypervisors it is the real thing. instance matches the PVE node name.
+      - targets: ["192.168.86.29:9100"]
+        labels:
+          instance: "thinkcentre1"
+          role: "hypervisor"
+      - targets: ["192.168.86.30:9100"]
+        labels:
+          instance: "thinkcentre2"
+          role: "hypervisor"
+      - targets: ["192.168.86.31:9100"]
+        labels:
+          instance: "thinkcentre3"
+          role: "hypervisor"
+      - targets: ["192.168.86.130:9100"]
+        labels:
+          instance: "tower1"
+          role: "hypervisor"
 
   # cAdvisor: Docker container metrics (local)
   - job_name: "cadvisor"

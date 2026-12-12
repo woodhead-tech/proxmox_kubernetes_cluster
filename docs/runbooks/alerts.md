@@ -30,6 +30,16 @@ node-exporter based. On the host: `top`, `df -h`, `du -xh / | sort -h | tail`. D
 are usually Docker images/logs: `docker system df`, `journalctl --vacuum-size=200M`. See also
 `HostDiskFillingUp` under [storage](#storage), which fires earlier on a fast leak.
 
+**Do not trust node-exporter CPU inside a container.** It reads a virtualized `/proc/stat` and showed 55-85% for LXCs the
+hypervisor measured at 0.4-8%. So `HighCpuUsage` only covers the hypervisors (`role="hypervisor"`), and
+`GuestHighCpuUsage` uses Proxmox's own per-guest figure (`pve_cpu_usage_ratio`). To see what a guest is really doing, use
+`top` inside it, or `pct exec <id> -- top -bn1`.
+
+- `HostSwapHigh` (hypervisors, >60% swap for 1h): the node is short of RAM and paging out working memory. `free -m`,
+  per-guest `memory.current` / `memory.swap.current` under `/sys/fs/cgroup/lxc/<id>/`, and `docs/runbooks/rebalance-2026-12-12.md`.
+  Do not `swapoff` a node with little free RAM: it will OOM.
+- `HostTemperatureHigh` (hypervisors, >80 C for 10m): typical here is 45-52 C. Check airflow, fans and dust.
+
 ## container_health
 cAdvisor only sees containers on the monitoring LXC. `docker compose -f /opt/monitoring/docker-compose.yml ps`
 and `docker logs <name>`. A restart loop is usually a bad config file or a missing env file.
@@ -105,6 +115,9 @@ If `HEALTH_WARN` returns with this in place, osd.0 is slow well beyond its own b
   `docs/runbooks/lvm-thin-pool-exhaustion.md` and `plex-null-preferences-after-thin-pool-ro.md`.
   Thin-pool metadata % is not yet exported; check `lvs -a` on the node.
 - `CephCapacityHigh` / `CephCapacityCritical`: `ceph df`. The nearfull ratio is 85%.
+- `ThinPoolMetadataHigh` / `ThinPoolMetadataCritical`: the thin pool's *metadata* is filling, from the textfile collector
+  (`/usr/local/bin/lvm-thinpool-metrics`, cron every minute, installed by `make hypervisor-exporter`). A full metadata area makes the
+  pool read-only just like full data. `lvs -a -o+metadata_percent pve`; extend with `lvextend --poolmetadatasize +1G pve/data`.
 - `HostDiskFillingUp`: find the growth, usually logs or a container: `du -xh / | sort -h | tail`.
 - `PveApiSlow`: the Proxmox API on that node is slow (exporter timeout is 5s). On the node:
   `systemctl status pveproxy pvestatd`, load, and whether the storage layer is stalling.
