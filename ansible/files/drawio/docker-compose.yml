@@ -5,7 +5,8 @@
 
 services:
   drawio:
-    image: jgraph/drawio:latest
+    # Pinned by digest 2026-12-12 (was 24.04, bumped to 32.8.3; stateless so no data to migrate).
+    image: jgraph/drawio:latest@sha256:5a022a7a46622e2affee26a7c3128b91dd380cd8b1b5934a94e3195f590a18ba  # 32.8.3
     container_name: drawio
     ports:
       - "8080:8080"

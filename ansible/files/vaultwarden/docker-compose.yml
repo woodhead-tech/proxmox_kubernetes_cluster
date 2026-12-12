@@ -4,8 +4,13 @@
 # committed to git). Re-run `make vaultwarden` to reconfigure; data persists in
 # /opt/vaultwarden/data across re-runs.
 #
-# Ports exposed:
-#   80  - HTTP (Traefik terminates TLS; vault.woodhead.tech → this port)
+# Ports exposed (matches what is actually deployed, verified 2026-12-12):
+#   443 - HTTPS: Vaultwarden terminates TLS itself with /opt/vaultwarden/ssl/{cert,key}.pem,
+#         and Traefik proxies to https://192.168.86.43:443 (see traefik/dynamic/vaultwarden.yml).
+#   80  - published but not served: ROCKET_PORT is 443, so nothing listens on 80 inside the container.
+#
+# NOTE: an earlier version of this file in git described plain HTTP on port 80. Deploying it
+# on 2026-12-12 broke the Traefik route (502) until this file was corrected to the deployed config.
 #
 # Admin panel: vault.woodhead.tech/admin (Authentik-protected at the Traefik layer)
 # Web vault:   vault.woodhead.tech       (Vaultwarden's own login)
@@ -13,13 +18,16 @@
 services:
   vaultwarden:
     # Pinned by digest 2026-12-12 so a pull never changes the password vault unreviewed.
-    image: vaultwarden/server:latest@sha256:efb3cde962015fcc036b2ea625242248611943b27212ebf4392841fb30fad055  # 1.37.4
+    image: vaultwarden/server:latest@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f  # 1.37.5 (was 1.37.4, bumped 2026-12-12)
     container_name: vaultwarden
     restart: unless-stopped
     env_file: /opt/vaultwarden/.env
     volumes:
       - /opt/vaultwarden/data:/data
+      - /opt/vaultwarden/ssl:/ssl:ro
     ports:
       - "80:80"
+      - "443:443"
     environment:
-      ROCKET_PORT: "80"
+      ROCKET_PORT: "443"
+      ROCKET_TLS: '{certs="/ssl/cert.pem",key="/ssl/key.pem"}'
