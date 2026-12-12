@@ -398,6 +398,28 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox-exporter:9115
 
+  # DNS resolver probes: each resolver must answer an internal name with Traefik's address.
+  # role=primary is the dnsmasq LXC (.35, on pve1); role=secondary is netsvc1 (.207, "Secondary DNS + NTP" in
+  # docs/diagrams). On 2026-12-12 the secondary did not answer at all, so the LAN had a single resolver.
+  - job_name: "blackbox-dns"
+    metrics_path: /probe
+    params:
+      module: [dns_internal]
+    static_configs:
+      - targets: ["192.168.86.35"]
+        labels:
+          role: "primary"
+      - targets: ["192.168.86.207"]
+        labels:
+          role: "secondary"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
   # TLS certificate expiry probes (feeds InfraCertExpiringSoon / InfraCertExpired).
   # K8s API only: Talos apid (:50000) requires client certs, so a plain TLS probe cannot read it.
   - job_name: "blackbox-tls-cert"
