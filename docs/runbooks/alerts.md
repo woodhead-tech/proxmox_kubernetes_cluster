@@ -83,6 +83,15 @@ thinkcentre1 `/dev/sda`) that stalls under Ceph's sync writes. As of 2026-12-11 
 `BLUESTORE_SLOW_OP_ALERT` is a performance trait, not a failing disk. `smartctl -a /dev/sda`, `journalctl -k | grep sda`,
 and `ceph osd perf` tell you if that changes. Replace it with a power-loss-protected SSD if latency episodes become frequent.
 
+Ceph config that is NOT in git (it lives in the monitors' config database). The cluster-wide
+`bluestore_slow_ops_warn_threshold` is overridden to 10 (default is lower). On 2026-12-12 osd.0 got its own override
+of **600** per 24h: it averages ~172 slow commits/day in bursts (since its restart on Dec 5), against 6-7/day for
+osd.1 and osd.2, which stay at 10 so they remain sensitive. Set with
+`ceph config set osd.0 bluestore_slow_ops_warn_threshold 600`; undo with
+`ceph config rm osd.0 bluestore_slow_ops_warn_threshold`. Check the rate with
+`ceph daemon osd.0 perf dump | grep slow_committed_kv_count` on thinkcentre1 (cumulative since the OSD started).
+If `HEALTH_WARN` returns with this in place, osd.0 is slow well beyond its own baseline: investigate, don't raise it again.
+
 ## storage
 - `PveStorageHigh` / `PveStorageCritical`: `pvesm status` on the node. `local-lvm` is the LVM thin
   pool: a full pool goes read-only and takes every guest disk with it. Do not wait for 100%. See
