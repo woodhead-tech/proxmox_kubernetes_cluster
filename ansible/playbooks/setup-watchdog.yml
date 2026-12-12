@@ -35,8 +35,18 @@
         fail_msg: >-
           discord_webhook is empty or malformed. Run via 'make watchdog' with BW_SESSION set,
           or export DISCORD_WEBHOOK.
-        quiet: true
-      no_log: true
+        quiet: true   # no variable values in the output; fail_msg stays visible (no no_log here)
+
+    # The heartbeat URL comes from env (make pulls it from Vaultwarden). Without it this deploy
+    # rewrites config.env with an empty HC_PING_URL and the watchdog heartbeat goes silent.
+    - name: Warn if the heartbeat URL is empty (the watchdog heartbeat will be disabled)
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: HEALTHCHECKS_HOMELAB_WATCHDOG_URL is empty, so this deploy DISABLES the watchdog
+          heartbeat (healthchecks.io will alert in about 10 minutes). Run via 'make watchdog' with
+          BW_SESSION set, or export HEALTHCHECKS_HOMELAB_WATCHDOG_URL ('Healthchecks Homelab
+          Watchdog Ping URL' in Vaultwarden).
+      when: healthchecks_homelab_watchdog_url | length == 0
 
   tasks:
     - name: Install dependencies

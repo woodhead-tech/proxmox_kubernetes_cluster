@@ -48,10 +48,10 @@
     # Sourced from env DISCORD_WEBHOOK (make monitoring pulls it from Vaultwarden);
     # --extra-vars still overrides. Env avoids leaking it into make/ps output.
     discord_webhook: "{{ lookup('env', 'DISCORD_WEBHOOK') }}"
-    # PVE Exporter credentials (set via --extra-vars)
     # External heartbeat ping URL for the Watchdog alert (healthchecks.io). Optional: while
     # empty the Watchdog alert routes to "null". Sourced from env like the Discord webhook.
     healthchecks_watchdog_url: "{{ lookup('env', 'HEALTHCHECKS_WATCHDOG_URL') }}"
+    # PVE Exporter credentials (set via --extra-vars)
     pve_user: ""
     pve_token_name: ""
     pve_token_value: ""
@@ -73,8 +73,18 @@
         fail_msg: >-
           discord_webhook is empty or malformed. Run via 'make monitoring' with
           BW_SESSION set (reads Vaultwarden), or export DISCORD_WEBHOOK.
-        quiet: true
-      no_log: true
+        quiet: true   # no variable values in the output; fail_msg stays visible (no no_log here)
+
+    # The heartbeat URL comes from env (make pulls it from Vaultwarden). Without it this deploy
+    # silently turns the dead-man's switch OFF and healthchecks.io only complains ~10 minutes
+    # later, so say so now.
+    - name: Warn if the heartbeat URL is empty (the dead-man's switch will be disabled)
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: HEALTHCHECKS_WATCHDOG_URL is empty, so this deploy DISABLES the dead-man's switch
+          (healthchecks.io will alert in about 10 minutes). Run via 'make monitoring' with BW_SESSION
+          set, or export HEALTHCHECKS_WATCHDOG_URL ('Healthchecks Watchdog Ping URL' in Vaultwarden).
+      when: healthchecks_watchdog_url | length == 0
 
   tasks:
     # --- System Setup ---

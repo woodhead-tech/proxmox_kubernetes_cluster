@@ -46,8 +46,9 @@ The deployed fix carried a clear comment explaining the failure, which made this
 - [x] Add an optional healthchecks.io heartbeat to the script (`HC_PING_URL`): `/start`, success on
       every exit 0 including the "IP unchanged" path, `/fail` on any error. Heartbeat failures never change
       the script's exit status.
-- [ ] Create the healthchecks.io check (5 minute period, ~10 minute grace), store the ping URL in
-      Vaultwarden, set `HC_PING_URL` in `/etc/ddns/cloudflare.env`, then `make ddns`.
+- [x] Create the healthchecks.io check (`cloudflare-ddns`: 5 minute period, 10 minute grace), store the
+      ping URL in Vaultwarden, and deploy it: `make ddns` reads the URL from Vaultwarden and writes
+      `HC_PING_URL` into `/etc/ddns/cloudflare.env`. Done 2026-12-12; the check reports up from the cron's pings.
 - [ ] Add a drift check: compare the Cloudflare record to the public IP, not just the local state file.
 - [ ] Consider running the updater somewhere that survives pve1 being down.
 

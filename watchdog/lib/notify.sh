@@ -10,7 +10,11 @@
 # 85%) masked so a drifting measurement does not look like a new problem. Names are kept, so
 # "thinkcentre1" and "thinkcentre2" stay distinct. A level change (WARN -> ALERT) is a new
 # problem and always posts. Every function here returns 0: under `set -e`, a trailing
-# `[[ ... ]] && ...` that is false would otherwise kill the caller.
+# `[[ ... ]] && ...` that is false, or a failed Discord POST, would otherwise kill the caller.
+#
+# Delivery and dedupe are coupled on purpose: a message is only recorded as "sent" after Discord
+# accepted it. A failed delivery (Discord down, DNS blip, revoked webhook) is logged, does not
+# abort the calling check, and is retried on the next run instead of being suppressed for 6h.
 
 WATCHDOG_STATE_DIR="${WATCHDOG_STATE_DIR:-/var/lib/watchdog/state}"
 WATCHDOG_REPEAT_SECONDS="${WATCHDOG_REPEAT_SECONDS:-21600}"
@@ -30,9 +34,11 @@ notify_discord() {
         return 0
     fi
 
-    # Dedupe everything except OK/recovery notices (those must always post)
+    # Dedupe everything except OK/recovery notices (those must always post). The state file is
+    # only written AFTER a successful delivery (see the end of this function).
+    local state="" now=""
     if [[ "$level" != "OK" ]]; then
-        local key state now last
+        local key last
         key=$(_notify_key "$level" "$check" "$message")
         state="${WATCHDOG_STATE_DIR}/${check}.${key}"
         now=$(date +%s)
@@ -45,7 +51,6 @@ notify_discord() {
                 return 0
             fi
         fi
-        echo "$now" > "$state" 2>/dev/null || true
     fi
 
     local color emoji
@@ -67,12 +72,20 @@ notify_discord() {
         "$hostname" \
         "$(date -u '+%Y-%m-%d %H:%M UTC')")
 
-    curl -s -X POST "$DISCORD_WEBHOOK" \
+    # -f makes HTTP errors (revoked webhook, 4xx/5xx) count as failures too. -S keeps curl's own
+    # error text (host and reason only, never the webhook URL) in the log.
+    if curl -fsS -X POST "$DISCORD_WEBHOOK" \
         -H "Content-Type: application/json" \
         -d "$payload" \
         --max-time 10 \
         --retry 2 \
-        > /dev/null
+        > /dev/null; then
+        if [[ -n "$state" ]]; then
+            echo "$now" > "$state" 2>/dev/null || true
+        fi
+    else
+        log "notify: Discord delivery FAILED for $check ($level); will retry on the next run"
+    fi
     return 0
 }
 

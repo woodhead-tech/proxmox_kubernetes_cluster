@@ -179,7 +179,6 @@ services:
       - "9667:9667"
     restart: unless-stopped
 
-  # --- Docs Site: Docusaurus Static Site ---
   # --- NUT Exporter: UPS Metrics ---
   # Queries NUT server on thinkcentre3 (192.168.86.31:3493) and exposes
   # UPS metrics (battery charge, load, runtime, voltage) for Prometheus.
