@@ -11,8 +11,13 @@ variable "bucket_prefix" {
 }
 
 variable "alert_email" {
-  description = "Where AWS Budgets sends cost alerts. Required: the budget is how the monthly ceiling is enforced."
+  description = <<-EOT
+    Where AWS Budgets sends cost alerts: the budget is how the monthly ceiling is enforced.
+    Brandon chose his own mailcow mailbox (2026-12-13) because it can be monitored from the lab with doveadm;
+    bwoodwar@gmail.com is the accepted alternative. Mail from AWS arrives over the public MX (mail.woodhead.tech, port 25).
+  EOT
   type        = string
+  default     = "bwoodwar@woodhead.tech"
 }
 
 variable "monthly_budget_usd" {

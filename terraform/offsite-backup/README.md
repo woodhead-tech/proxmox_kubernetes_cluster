@@ -19,8 +19,11 @@ At about 0.004 USD per GB-month (S3 Glacier Instant Retrieval, storage class set
 cd terraform/offsite-backup
 export AWS_PROFILE=<your profile>          # an identity allowed to create S3, IAM and Budgets resources
 terraform init
-terraform plan  -var alert_email=<you@example.com>
-terraform apply -var alert_email=<you@example.com>
+terraform plan
+terraform apply
+# Budget alerts go to bwoodwar@woodhead.tech (the default of var.alert_email; override with -var alert_email=... if needed).
+# That mailbox is on the lab's mailcow, so alerts can be checked from the lab, e.g. inside CT 212:
+#   docker compose exec -T dovecot-mailcow doveadm search -u bwoodwar@woodhead.tech mailbox INBOX from "AWS"
 ```
 Then create the writer's access key and put it straight into Vaultwarden (never into a file in the repo):
 ```bash
