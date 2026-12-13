@@ -23,16 +23,15 @@ brew install httpd  # Provides htpasswd
 
 ### 0.1 Install Proxmox VE
 
-1. Download Proxmox VE 8.x ISO from proxmox.com
+1. Download Proxmox VE 9.x ISO from proxmox.com (cluster runs PVE 9.3.1 / Corosync 3.2.0 / Ceph Squid 19.2.7)
 2. Flash to USB with `dd` or Balena Etcher
-3. Install on each node (5 nodes)
+3. Install on each node (4 nodes; `zotac` `.147` was decommissioned 2026-06-10)
 4. Set static IPs during install:
-   - Node 1: `192.168.86.29` (thinkcentre1)
-   - Node 2: `192.168.86.30` (thinkcentre2)
-   - Node 3: `192.168.86.31` (thinkcentre3)
-   - Node 4: `192.168.86.130` (tower1)
-   - Node 5: `192.168.86.147` (zotac)
-5. Access web UI at `https://192.168.86.29:8006`
+   - Node 1: `192.168.86.29` (`pve1` / thinkcentre1)
+   - Node 2: `192.168.86.30` (`pve2` / thinkcentre2)
+   - Node 3: `192.168.86.31` (`pve3` / thinkcentre3)
+   - Node 4: `192.168.86.130` (`tower1`)
+5. Access web UI at `https://proxmox.woodhead.tech` (or `https://192.168.86.29:8006`)
 
 ### 0.2 Create Proxmox Cluster
 
@@ -145,11 +144,14 @@ Configure port forwarding in Google Home app:
 
 ---
 
-## Phase 4: Recipe Site
+## Phase 4: Recipe Site (Retired -> Mealie)
+
+:::note Retired 2026-08-20
+The custom `recipe-site` LXC (201, `.21`) was decommissioned and replaced by **Mealie** (LXC 232, `192.168.86.61`, `recipes.woodhead.tech`), **wger** (`.58`), and **Yarnl** (`.62`), all behind Authentik SSO.
+:::
 
 ```bash
-make recipe-site
-curl https://recipes.woodhead.tech
+curl -sI https://recipes.woodhead.tech   # expect 302 redirect to auth.woodhead.tech
 ```
 
 ---
@@ -175,18 +177,17 @@ cd ansible && ansible-playbook playbooks/setup-arr-stack.yml \
   --extra-vars "nfs_server=192.168.86.40 nfs_share=/mnt/tank/media"
 ```
 
-Configure services in order: Prowlarr -> SABnzbd -> Sonarr -> Radarr -> Bazarr -> Overseerr -> Gluetun
+Configure services in order: Prowlarr -> SABnzbd (40 MiB/s cap) -> Sonarr -> Radarr -> Bazarr -> Seerr -> Gluetun
 
 ---
 
-## Phase 7: Plex and Jellyfin
+## Phase 7: Plex
 
 ```bash
 make plex
-make jellyfin
 ```
 
-Both share iGPU (`/dev/dri`) for hardware transcoding. Must run on the same Proxmox node.
+Plex (LXC 203, `192.168.86.23` on `tower1`) mounts `/dev/dri` for Intel Quick Sync hardware transcoding. *(Jellyfin LXC 204 was decommissioned.)*
 
 ---
 
@@ -204,13 +205,15 @@ make apply-homeassistant  # Downloads HAOS image + creates VM
 
 ## Phase 9: Kubernetes Cluster
 
+Talos `v1.12.12` / Kubernetes `v1.35.12` (3 nodes: CP `.101` on `tower1`, workers `.111` on `pve2` and `.112` on `pve3`).
+
 ```bash
 export CLUSTER_VIP="192.168.86.100"
 export CONTROLPLANE_IPS="192.168.86.101"
-export WORKER_IPS="192.168.86.111,192.168.86.112,192.168.86.113"
+export WORKER_IPS="192.168.86.111,192.168.86.112"
 make bootstrap
 make kubeconfig
-kubectl get nodes  # Should show 4 nodes Ready
+kubectl get nodes  # Should show 3 nodes Ready
 make k8s-base-metallb
 ```
 
@@ -362,5 +365,5 @@ make harden  # Disables SSH password auth, installs fail2ban
 | DDNS not updating | Check cron + logs on 192.168.86.29 |
 | Traefik no certs | Verify CF API token permissions (Zone:DNS:Edit) |
 | SSH refused on new LXC | Debian 12.12 IPv6-only binding -- run `pct exec` fix or reboot with hookscript |
-| Stale ARP entry | `ip neigh del <ip> dev vmbr0 && ping -c1 <ip>` on Proxmox host |
-| Authentik Bad Gateway | Update healthcheck + JWT env var for v4.38+ |
+| Stale ARP entry | On Traefik (`.20`): `ip neigh del 192.168.86.28 dev eth0 && ping -c2 192.168.86.28` |
+| Authentik / SSO outage | Verify `.20` -> `.28:9000/outpost.goauthentik.io/ping` (expect 204); check stale ARP on `.20` or `docker compose ps` on `.28` |

@@ -15,13 +15,16 @@ LXC 202 | `192.168.86.22` | Docker Compose
 | Sonarr | 8989 | sonarr.woodhead.tech | TV show management |
 | Radarr | 7878 | radarr.woodhead.tech | Movie management |
 | Bazarr | 6767 | bazarr.woodhead.tech | Subtitle management |
-| Seerr | 5055 | requests.woodhead.tech | User request portal |
-| SABnzbd | 8080 | sabnzbd.woodhead.tech | Usenet downloader (via VPN) |
+| Seerr (`v3.5.2`) | 5055 | requests.woodhead.tech | User request portal |
+| SABnzbd | 8080 | sabnzbd.woodhead.tech | Usenet downloader (via Gluetun VPN; 40 MiB/s cap) |
+| qBittorrent | 8090 | qbittorrent.woodhead.tech | Torrent downloader (via Gluetun VPN) |
+| Whisparr (`2.3.0`) | 6969 | whisparr.woodhead.tech | Whisparr |
+| FlareSolverr | 8191 | flaresolverr.woodhead.tech | Cloudflare bypass proxy for Prowlarr |
 | LazyLibrarian | 5299 | lazylibrarian.woodhead.tech | Ebook/audiobook search + download, imports into Calibre |
 | Calibre-Web | 8083 | books.woodhead.tech | Ebook library browser + OPDS feed for e-readers |
-| Gluetun | -- | -- | WireGuard VPN killswitch for SABnzbd |
+| Gluetun | -- | -- | WireGuard VPN killswitch for SABnzbd + qBittorrent |
 
-All services run as PUID=1000, PGID=1000 using LinuxServer.io images.
+All 12 container images are digest-pinned in `ansible/files/arr-stack/docker-compose.yml` (`PUID=1000`, `PGID=1000`).
 
 ## Deploy
 

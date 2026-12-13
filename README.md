@@ -1,68 +1,71 @@
 # Proxmox Kubernetes Cluster
 
-Homelab infrastructure for [woodhead.tech](https://woodhead.tech) -- a Talos Linux Kubernetes cluster, LXC services, and automated DNS/TLS on Proxmox VE.
+Homelab infrastructure-as-code for [woodhead.tech](https://woodhead.tech) — a 4-node Proxmox VE cluster with shared Ceph storage, a Talos Linux Kubernetes cluster, LXC application stacks, Traefik ingress, Authentik SSO, and Prometheus/Grafana observability.
 
 ## Architecture
 
 ```
-ISP Modem/ONT
+Ziply Fiber ONT
     |
 [Google Nest WiFi Pro] (192.168.86.1) -- NAT, DHCP, DNS, WiFi
     |
-    192.168.86.0/24 (flat LAN)
+    192.168.86.0/24 (flat LAN via Dell X1026 switch)
     |
-    +-- Traefik LXC (192.168.86.20)  <-- ports 80/443 forwarded here
+    +-- Proxmox VE 9.3.1 Cluster (4 nodes, Corosync 3.2.0, Ceph Squid 19.2.7)
+    |       pve1/thinkcentre1 (.29) | pve2/thinkcentre2 (.30) | pve3/thinkcentre3 (.31) | tower1 (.130)
+    |
+    +-- Traefik v3.8.2 LXC 200 (192.168.86.20)  <-- ports 80/443 forwarded here
     |       |
-    |       +-- Recipe Site LXC (192.168.86.21)
-    |       +-- ARR Stack LXC (192.168.86.22) -- Sonarr, Radarr, Prowlarr, etc.
-    |       +-- Monitoring LXC (192.168.86.25) -- Prometheus, Grafana, Alertmanager
-    |       +-- OpenClaw LXC (192.168.86.26) -- AI agent gateway
-    |       +-- Authentik LXC (192.168.86.28) -- identity provider (SSO, OIDC, forwardAuth)
-    |       +-- SDR Scanner LXC (192.168.86.32) -- Trunk Recorder + rdio-scanner
-    |       +-- Kanboard LXC (192.168.86.33) -- project management
-    |       +-- Mailserver LXC (192.168.86.34) -- Mailcow email server
-    |       +-- step-ca LXC (192.168.86.36) -- SSH certificate authority
-    |       +-- Claude OS LXC (192.168.86.37) -- AI memory system (claude-os.woodhead.tech)
-    |       +-- Zigbee2MQTT LXC (192.168.86.44) -- Zigbee USB bridge for Home Assistant
-    |       +-- PXE Boot Server LXC (192.168.86.50) -- proxy-DHCP + TFTP + HTTP
-    |       +-- static-sites LXC (192.168.86.51) -- static web properties (docs, resume, consulting, etc.)
-    |       +-- K8s VIP (192.168.86.100)
+    |       +-- Authentik 2026.11.0 LXC 207 (.28) -- SSO forwardAuth + Proxmox OIDC
+    |       +-- ARR Stack LXC 202 (.22) -- Sonarr, Radarr, Prowlarr, Bazarr, Seerr, SABnzbd, qBittorrent, Whisparr, Calibre-Web (+ Gluetun VPN)
+    |       +-- Plex LXC 203 (.23) -- Plex Media Server (iGPU passthrough)
+    |       +-- Monitoring LXC 205 (.25) -- Prometheus v3.17, Grafana 13.4, Alertmanager, Host Board (:8090), watchdog, booth, netmap
+    |       +-- Kanboard LXC 211 (.33) -- Project management (tasks.woodhead.tech)
+    |       +-- Mailserver LXC 212 (.34) -- Mailcow email server (SMTP/IMAP port-forwarded)
+    |       +-- DNS LXC 221 (.35) -- dnsmasq split-horizon DNS
+    |       +-- Step-CA LXC 222 (.36) -- Internal SSH certificate authority
+    |       +-- Vaultwarden LXC 226 (.43) -- Password manager (TLS :443)
+    |       +-- PBS LXC 223 (.49) -- Proxmox Backup Server 3.4.9-2 (pbs-tc3)
+    |       +-- Static Sites LXC 228 (.51) -- docs, resume, lab, homelab, consulting, help, v2mom
+    |       +-- Hermes LXC 224 (.52) -- Hermes AI agent/dashboard
+    |       +-- draw.io LXC 229 (.53) -- Self-hosted diagram editor
+    |       +-- Immich LXC 230 (.55) -- Photo/video library
+    |       +-- wger LXC 231 (.58) -- Workout tracker
+    |       +-- PXE LXC 213 (.59) -- Proxy-DHCP + TFTP + HTTP netboot
+    |       +-- Mealie LXC 232 (.61) -- Recipe manager (recipes.woodhead.tech)
+    |       +-- Yarnl LXC 233 (.62) -- Crochet tracker
+    |       +-- Waaagh LXC 234 (.63) -- 40k army tracker
+    |       +-- Photos LXC 218 (.65) -- Graduation photos upload app
+    |       +-- NetBox LXC 235 (.66) -- NetBox 4.7 DCIM/IPAM
     |
-    +-- WireGuard LXC (192.168.86.39) -- VPN tunnel (UDP 51820)
-    |
-    +-- TrueNAS VM (192.168.86.40) -- NFS media storage for ARR/Plex/Jellyfin
-    +-- K8s Cluster (192.168.86.101, 192.168.86.111-113)
+    +-- WireGuard LXC 208 (192.168.86.39) -- VPN tunnel (UDP 51820 wg0 + ShopStack wg1)
+    +-- TrueNAS Scale 24.10.2.4 VM 300 (192.168.86.40, tower1) -- ZFS + NFS media storage
+    +-- Home Assistant OS VM 301 (192.168.86.41, pve1) -- Smart home automation
+    +-- Talos K8s Cluster (v1.12.12 / K8s v1.35.12) -- VIP .100 | CP .101 (tower1) | Workers .111 (pve2), .112 (pve3)
     |
     +-- Standalone Devices (not Proxmox-managed)
-        +-- Piboard Pi 3B (192.168.86.131) -- monitoring dashboard kiosk
-        +-- Klipper Ender 5 Pro (192.168.86.136) -- MainsailOS 3D printer
-        +-- Klipper Ender 3 (192.168.86.138) -- MainsailOS 3D printer
+            +-- Elegoo Centauri Carbon 2 (.54, cc2.woodhead.tech) -- 3D printer
+            +-- Piboard Pi 3B (.131) -- Waveshare 5" monitoring kiosk
+            +-- Klipper Ender 5 Pro (.136) & Ender 3 (.138) -- MainsailOS 3D printers
 ```
 
-- **Proxmox VE 8.x** -- 5-node cluster with Ceph storage
-- **Talos Linux** -- immutable, API-driven Kubernetes OS (no SSH)
-- **Terraform** (bpg/proxmox provider) -- provisions VMs and LXC containers
-- **Ansible** -- configures Proxmox hosts, Traefik, and services
-- **Traefik** -- reverse proxy + TLS termination (Let's Encrypt via Cloudflare DNS-01)
-- **Cloudflare** -- DNS authority for woodhead.tech (free tier, DDNS-friendly API)
-
-Default K8s topology: 1 control plane + 2 workers. Configurable via `terraform.tfvars`.
+- **Proxmox VE 9.3.1** — 4-node cluster (`pve1–3`, `tower1`) with Ceph Squid 19.2.7 (`vmdata`) and PBS (`pbs-tc3`)
+- **Talos Linux v1.12.12 / Kubernetes v1.35.12** — immutable, API-driven K8s (1 control plane + 2 workers, MetalLB `.150–.199`)
+- **Terraform** (`bpg/proxmox ~> 0.66.0`) — provisions VMs and LXC containers
+- **Ansible** — configures Proxmox hosts, Traefik, service stacks, patching, and SSH hardening
+- **Traefik v3.8.2 + Authentik 2026.11.0** — wildcard TLS via Cloudflare DNS-01 + domain-wide SSO forwardAuth & Proxmox OIDC
+- **Cloudflare** — authoritative DNS for `woodhead.tech` with DDNS updater + healthchecks.io dead-man's switches
 
 ## Prerequisites
 
-- Proxmox VE 8.x cluster with Ceph storage
-- Cloudflare account (free) with woodhead.tech DNS
-- API token for Proxmox (User > API Tokens)
-- Local tools:
-  - [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.5
-  - [talosctl](https://www.talos.dev/v1.9/introduction/getting-started/#talosctl)
-  - [kubectl](https://kubernetes.io/docs/tasks/tools/)
-  - [Ansible](https://docs.ansible.com/ansible/latest/installation_guide/)
+- Proxmox VE 9.x cluster with Ceph storage
+- Cloudflare account with `woodhead.tech` DNS
+- Proxmox API token (`Datacenter > Permissions > API Tokens`)
+- Local tools: `terraform >= 1.5`, `talosctl`, `kubectl`, `ansible`, `bw` (Bitwarden CLI for Vaultwarden secrets)
 
 ## Quick Start
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full system architecture, network flows, and dependency graphs.
-See [docs/RUNBOOK.md](docs/RUNBOOK.md) for the step-by-step deployment guide.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architecture, [docs/DOMAIN-MAP.md](docs/DOMAIN-MAP.md) for all routes, [docs/INFRA_MAP.md](docs/INFRA_MAP.md) for cross-service dependencies, and [docs/RUNBOOK.md](docs/RUNBOOK.md) for the step-by-step deployment guide.
 
 ```bash
 # 1. Configure
@@ -75,275 +78,122 @@ make setup
 make prepare
 make ddns
 
-# 3. Create all infrastructure
+# 3. Create infrastructure
 make init && make apply
 
-# 4. Configure services
+# 4. Configure core & application services
 make traefik
-make recipe-site
+make authentik
 make arr-stack
+make monitoring   # requires BW_SESSION for Vaultwarden secrets
 
 # 5. Bootstrap Kubernetes
 export CLUSTER_VIP="192.168.86.100"
 export CONTROLPLANE_IPS="192.168.86.101"
-export WORKER_IPS="192.168.86.111,192.168.86.112,192.168.86.113"
+export WORKER_IPS="192.168.86.111,192.168.86.112"
 make bootstrap
+make kubeconfig
+make k8s-base-metallb
 
-# 6. Verify
+# 6. Verify & harden
 export KUBECONFIG=talos/_out/kubeconfig
 kubectl get nodes
-curl https://recipes.woodhead.tech
-
-# 7. Harden
+make group-status
 make harden
 ```
 
-## Makefile Targets
+## Key Makefile Targets
 
-| Target              | Phase | Description                                    |
-|---------------------|-------|------------------------------------------------|
-| `setup`             | 0     | Verify/configure Proxmox hosts (run once)      |
-| `prepare`           | 0     | Download Talos ISO to Proxmox                  |
-| `prepare-truenas`   | 0     | Download TrueNAS Scale ISO to Proxmox          |
-| `ddns`              | 1     | Deploy Cloudflare DDNS updater                 |
-| `init`              | --    | Initialize Terraform providers                 |
-| `plan`              | --    | Preview all Terraform changes                  |
-| `apply`             | --    | Create/update all VMs + LXCs                   |
-| `apply-truenas`     | --    | Create TrueNAS NAS VM only                     |
-| `apply-homeassistant`| --   | Create Home Assistant VM (downloads HAOS image) |
-| `plan-lxc`          | --    | Preview LXC changes only                       |
-| `apply-lxc`         | --    | Create/update LXC containers only              |
-| `traefik`           | 2     | Configure Traefik reverse proxy                |
-| `recipe-site`       | 3     | Deploy recipe site into its LXC                |
-| `arr-stack`         | 3     | Deploy ARR media stack into its LXC            |
-| `plex`              | 3     | Deploy Plex Media Server with iGPU passthrough |
-| `jellyfin`          | 3     | Deploy Jellyfin Media Server with iGPU         |
-| `monitoring`        | 3     | Deploy monitoring stack (Prometheus, Grafana)  |
-| `openclaw`          | 3     | Deploy OpenClaw AI agent framework             |
-| `authelia`          | 3     | Deploy Authelia SSO gateway (requires password)|
-| `wireguard`         | 3     | Deploy WireGuard VPN tunnel for remote access  |
-| `libby-alert`       | 3     | Deploy Libby life alert site (DECOMMISSIONED; see docs-site/docs/services/libby-alert.md)|
-| `kanboard`          | 3     | Deploy Kanboard project management              |
-| `mailserver`        | 3     | Deploy Mailcow email server (Mailgun relay)      |
-| `sdr`               | 3     | Deploy SDR scanner stack (Trunk Recorder)        |
-| `pxe`               | 3     | Deploy PXE boot server (proxy-DHCP + TFTP)       |
-| `zigbee2mqtt`       | 3     | Deploy Zigbee2MQTT + Mosquitto on zotac          |
-| `claude-os`         | 3     | Deploy Claude OS AI memory system                |
-| `bootstrap`         | 4     | Generate Talos configs and bootstrap K8s       |
-| `kubeconfig`        | 4     | Fetch kubeconfig from running cluster          |
-| `health`            | 4     | Check K8s cluster health via talosctl          |
-| `k8s-base`          | 4     | Apply base K8s manifests (namespaces)          |
-| `k8s-base-metallb`  | 4     | Apply base manifests + MetalLB                 |
-| `docs-build`        | --    | Build Docusaurus docs site                       |
-| `docs-dev`          | --    | Start Docusaurus dev server (hot reload)         |
-| `resume-build`      | --    | Build Hugo resume site                           |
-| `patch-proxmox`     | --    | Patch Proxmox VE hosts (serial, one at a time) |
-| `patch-lxc`         | --    | Patch Debian packages on all LXC containers    |
-| `patch-docker`      | --    | Pull latest Docker images, restart all stacks  |
-| `patch-pi`          | --    | Patch Raspberry Pi devices                       |
-| `harden`            | 5     | Security hardening (SSH, firewall, fail2ban)   |
-| `destroy`           | --    | Tear down K8s VMs and clean configs            |
-| `clean`             | --    | Remove generated Talos configs only            |
+Run `make help` for the complete list.
+
+| Target | Category | Description |
+|--------|----------|-------------|
+| `setup`, `prepare`, `prepare-truenas`, `nut-client` | Proxmox | Base host config, ISO downloads, NUT UPS client |
+| `init`, `plan`, `apply`, `plan-lxc`, `apply-lxc` | Terraform | Provision VMs and LXC containers |
+| `ddns`, `traefik`, `authentik`, `wireguard`, `dns`, `step-ca`, `vaultwarden` | Core / Security | Ingress, SSO, VPN, DNS, SSH CA, password vault |
+| `arr-stack`, `plex`, `upgrade-plex`, `truenas`, `homeassistant`, `beardie` | Media / Home | Media stack, NAS setup, smart home |
+| `monitoring`, `watchdog`, `node-exporter`, `hypervisor-exporter` | Observability | Prometheus/Grafana/Alertmanager/Host Board, watchdog, exporters |
+| `kanboard`, `mailserver`, `static-sites`, `drawio`, `immich`, `waaagh`, `netbox`, `pxe`, `booth` | Apps / Infra | Application stacks and static web sites |
+| `group-status`, `group-start`, `group-stop` | Lifecycle | Manage logical service groups (`GROUP=<name>`) |
+| `bootstrap`, `kubeconfig`, `health`, `k8s-base`, `k8s-base-metallb`, `approve-csrs`, `recover-k8s` | Kubernetes | Talos K8s cluster lifecycle |
+| `certs-push`, `certs-pull`, `certs-check` | Certs | Back up/restore K8s configs to Vaultwarden and check TLS expiry |
+| `patch-proxmox`, `patch-lxc`, `patch-docker`, `patch-docker-monday`..`friday`, `patch-pi` | Patching | OS and container updates |
+| `harden`, `harden-ssh` | Security | SSH drop-in (key-only root, AEAD ciphers), fail2ban, Proxmox firewall |
+| `docs-build`, `docs-dev`, `resume-build`, `consulting-build` | Sites | Build static web sites |
 
 ## Project Structure
 
 ```
 .
-├── Makefile                              # Workflow orchestration
+├── Makefile                    # Workflow orchestration
+├── CLAUDE.md                   # Ground truth & AI assistant instructions
 ├── docs/
-│   ├── RUNBOOK.md                        # Step-by-step deployment guide
-│   ├── ROADMAP.md                        # Future services + IP plan
-│   ├── PATCHING.md                       # Patching plan for all components
-│   ├── TRUENAS-SETUP.md                  # TrueNAS install + NFS config guide
-│   └── HOMEASSISTANT-SETUP.md            # HAOS install + smart home config guide
-├── terraform/
-│   ├── versions.tf                       # Provider config (bpg/proxmox)
-│   ├── variables.tf                      # K8s VM variables
-│   ├── lxc-variables.tf                  # LXC container variables
-│   ├── control-plane.tf                  # Talos CP VM definitions
-│   ├── workers.tf                        # Talos worker VM definitions
-│   ├── lxc-traefik.tf                    # Traefik reverse proxy LXC
-│   ├── lxc-recipe-site.tf               # Recipe site LXC
-│   ├── lxc-arr.tf                        # ARR media stack LXC (Docker)
-│   ├── lxc-plex.tf                       # Plex Media Server LXC
-│   ├── lxc-jellyfin.tf                   # Jellyfin Media Server LXC
-│   ├── lxc-monitoring.tf                 # Monitoring stack LXC (Docker)
-│   ├── lxc-openclaw.tf                  # OpenClaw AI agent LXC (Docker)
-│   ├── lxc-authelia.tf                  # Authentik identity provider LXC (Docker)
-│   ├── lxc-wireguard.tf                 # WireGuard VPN tunnel LXC
-│   ├── lxc-libby-alert.tf.disabled      # Libby life alert LXC (decommissioned, kept for redeploy)
-│   ├── lxc-sdr.tf                       # SDR scanner LXC
-│   ├── lxc-kanboard.tf                  # Kanboard project management LXC
-│   ├── lxc-mailserver.tf                # Mailcow email server LXC
-│   ├── lxc-pxe-server.tf               # PXE boot server LXC
-│   ├── lxc-zigbee2mqtt.tf              # Zigbee2MQTT LXC (zotac)
-│   ├── lxc-claude-os.tf                # Claude OS AI memory system LXC
-│   ├── lxc-ssh-hook.tf                  # Proxmox hookscript: fix Debian 12.12 SSH socket
-│   ├── vm-truenas.tf                     # TrueNAS Scale NAS VM
-│   ├── vm-truenas-variables.tf           # TrueNAS variables
-│   ├── vm-homeassistant.tf               # Home Assistant OS VM
-│   ├── vm-homeassistant-variables.tf     # Home Assistant variables
-│   ├── outputs.tf                        # Infrastructure outputs
-│   └── terraform.tfvars.example          # Configuration template
-├── talos/
-│   ├── talconfig.yaml                    # Cluster topology reference
-│   └── patches/
-│       ├── controlplane.yaml             # CP-specific Talos patches
-│       └── worker.yaml                   # Worker-specific Talos patches
+│   ├── ARCHITECTURE.md         # Network topology, storage, resources, service groups
+│   ├── DOMAIN-MAP.md           # All *.woodhead.tech routes, ports, and auth
+│   ├── INFRA_MAP.md            # Generated cross-service dependency graph
+│   ├── RUNBOOK.md              # Step-by-step deployment walkthrough
+│   ├── PATCHING.md             # Digest pinning, upgrade & rollback procedures
+│   ├── SECRETS.md              # Vaultwarden + SOPS/age + step-ca design
+│   ├── ROADMAP.md              # Completed milestones & planned work
+│   ├── diagrams/               # Home network wiring draw.io templates
+│   └── runbooks/               # Operational runbooks (alerts, upgrades, SSO, recovery)
+├── terraform/                  # Proxmox VM & LXC definitions (bpg/proxmox)
+├── talos/                      # Talos cluster config & patches (talconfig.yaml)
 ├── ansible/
-│   ├── ansible.cfg
-│   ├── inventory/hosts.yml               # Multi-group inventory
-│   ├── playbooks/
-│   │   ├── setup-proxmox-base.yml        # Proxmox verification + base config
-│   │   ├── prepare-proxmox.yml           # Download Talos ISO
-│   │   ├── prepare-truenas.yml           # Download TrueNAS ISO
-│   │   ├── setup-ddns.yml                # Deploy DDNS updater
-│   │   ├── setup-traefik.yml             # Configure Traefik
-│   │   ├── setup-recipe-site.yml         # Deploy recipe site
-│   │   ├── setup-arr-stack.yml           # Deploy ARR media stack (Docker)
-│   │   ├── setup-plex.yml               # Deploy Plex + iGPU passthrough
-│   │   ├── setup-jellyfin.yml           # Deploy Jellyfin + iGPU passthrough
-│   │   ├── setup-monitoring.yml          # Deploy monitoring stack (Docker)
-│   │   ├── setup-openclaw.yml           # Deploy OpenClaw AI agent (Docker)
-│   │   ├── setup-authentik.yml          # Deploy Authentik identity provider (Docker)
-│   │   ├── setup-wireguard.yml          # Deploy WireGuard VPN tunnel
-│   │   ├── setup-libby-alert.yml        # Deploy Libby life alert site (decommissioned, kept for redeploy)
-│   │   ├── setup-kanboard.yml           # Deploy Kanboard
-│   │   ├── setup-sdr.yml               # Deploy SDR scanner
-│   │   ├── setup-mailserver.yml         # Deploy Mailcow email server
-│   │   ├── setup-pxe-server.yml        # Deploy PXE boot server
-│   │   ├── setup-zigbee2mqtt.yml       # Deploy Zigbee2MQTT + Mosquitto
-│   │   ├── setup-claude-os.yml         # Deploy Claude OS AI memory system
-│   │   ├── patch-proxmox.yml              # Patch Proxmox VE hosts
-│   │   ├── patch-lxc.yml                 # Patch Debian packages on LXCs
-│   │   ├── patch-docker.yml              # Update Docker images on all stacks
-│   │   ├── patch-pi.yml                 # Patch Raspberry Pi devices
-│   │   ├── harden-proxmox.yml            # fail2ban + Proxmox firewall
-│   │   └── harden-ssh.yml                # sshd drop-in: key-only root, AEAD ciphers (Proxmox, Traefik, LXCs)
-│   └── files/
-│       ├── arr-stack/
-│       │   └── docker-compose.yml        # ARR stack Docker Compose
-│       ├── openclaw/
-│       │   └── docker-compose.yml        # OpenClaw AI agent Docker Compose
-│       ├── authelia/
-│       │   ├── docker-compose.yml        # Authelia SSO Docker Compose
-│       │   ├── configuration.yml         # Authelia server + access control config
-│       │   └── users_database.yml        # File-based user database template
-│       ├── kanboard/
-│       │   └── docker-compose.yml        # Kanboard Docker Compose
-│       ├── mailserver/
-│       │   └── docker-compose.override.yml # Mailcow override config
-│       ├── wireguard/
-│       │   ├── wg0.conf.j2              # Server config Jinja2 template
-│       │   └── client.conf.j2           # Client config Jinja2 template
-│       ├── monitoring/
-│       │   ├── docker-compose.yml        # Monitoring stack Docker Compose
-│       │   ├── prometheus/
-│       │   │   ├── prometheus.yml        # Scrape targets config
-│       │   │   └── rules/alerts.yml      # Alert rules
-│       │   ├── alertmanager/
-│       │   │   └── alertmanager.yml      # Alert routing (Discord/Slack)
-│       │   ├── blackbox/
-│       │   │   └── blackbox.yml          # HTTP/ICMP probe modules
-│       │   └── grafana/provisioning/     # Auto-provisioned datasources + dashboards
-│       └── traefik/
-│           ├── traefik.yml               # Traefik static config
-│           └── dynamic/
-│               ├── recipe-site.yml       # Route: recipes.woodhead.tech
-│               ├── arr-stack.yml         # Routes: sonarr/radarr/prowlarr.*
-│               ├── media-stack.yml       # Routes: plex/jellyfin/nas.*
-│               ├── homeassistant.yml     # Route: home.woodhead.tech
-│               ├── monitoring.yml         # Routes: grafana/prometheus/alertmanager.*
-│               ├── openclaw.yml          # Route: claw.woodhead.tech
-│               ├── authelia.yml         # Route: auth.woodhead.tech + forwardAuth middleware
-│               ├── kanboard.yml          # Route: tasks.woodhead.tech
-│               ├── mailserver.yml        # Route: mail.woodhead.tech
-│               ├── sdr.yml              # Route: scanner.woodhead.tech
-│               ├── docs-site.yml        # Route: docs.woodhead.tech
-│               ├── resume-site.yml      # Route: resume.woodhead.tech
-│               ├── landing-site.yml     # Route: woodhead.tech landing page
-│               ├── klipper.yml          # Routes: ender5/ender3.woodhead.tech
-│               ├── truenas.yml          # Route: nas.woodhead.tech
-│               ├── k8s-ingress.yml       # Route: *.woodhead.tech -> K8s
-│               └── dashboard.yml         # Route: traefik.woodhead.tech
-├── docs-site/                            # Docusaurus docs site source
-├── resume-site/                          # Hugo resume site source
-├── k8s/
-│   └── base/
-│       ├── namespace.yml                 # Base namespaces
-│       ├── monitoring/                   # K8s monitoring exporters
-│       │   ├── kube-state-metrics.yml    # Cluster state metrics + RBAC
-│       │   └── node-exporter-daemonset.yml # Host metrics for Talos nodes
-│       └── metallb/                      # MetalLB LoadBalancer support
-│           ├── namespace.yml
-│           ├── ip-pool.yml               # IP range: 192.168.86.150-199
-│           └── metallb-install.yml       # Installation reference
-└── scripts/
-    ├── bootstrap.sh                      # Talos config gen + cluster bootstrap
-    ├── destroy.sh                        # Teardown with confirmation
-    ├── apply-k8s-base.sh                 # Apply base K8s manifests
-    └── ddns/
-        ├── cloudflare-ddns.sh            # DDNS updater script
-        └── cloudflare.env.example        # Cloudflare credentials template
+│   ├── inventory/hosts.yml     # Proxmox, Traefik, LXC, Pi, workstation inventory
+│   ├── vars/service_groups.yml # Service group definitions & dependency rules
+│   ├── playbooks/              # setup-*, patch-*, group-*, harden-* playbooks
+│   └── files/                  # Compose files, Traefik configs, monitoring, Host Board
+├── k8s/base/                   # Base namespaces, kube-state-metrics, node-exporter, MetalLB
+├── scripts/                    # Bootstrap, K8s recovery, Vaultwarden certs, DDNS, NetBox seed
+├── watchdog/                   # Homelab cron watchdog scripts (ceph, corosync, arp, nfs, etcd)
+├── piboard/                    # Raspberry Pi Go status dashboard
+└── *-site/                     # Static site sources (docs, resume, consulting, landing, help)
 ```
+
+## Service Status Summary
+
+| Service | Type | IP | Status | Subdomain |
+|---------|------|----|--------|-----------|
+| Traefik v3.8.2 | LXC 200 | `.20` | Active | `traefik.woodhead.tech` |
+| ARR Stack (12 apps) | LXC 202 | `.22` | Active | `sonarr/radarr/prowlarr/requests/sabnzbd/...` |
+| Plex | LXC 203 | `.23` | Active | `plex.woodhead.tech` |
+| Monitoring + Host Board | LXC 205 | `.25` | Active | `grafana/prometheus/alertmanager/hosts.woodhead.tech` |
+| Authentik 2026.11.0 | LXC 207 | `.28` | Active | `auth.woodhead.tech` |
+| WireGuard | LXC 208 | `.39` | Active | UDP 51820 (`wg0`) / 51821 (`wg1`) |
+| Kanboard | LXC 211 | `.33` | Active | `tasks.woodhead.tech` |
+| Mailcow | LXC 212 | `.34` | Active | `mail.woodhead.tech` |
+| PXE Boot Server | LXC 213 | `.59` | Active | LAN-only |
+| Photos | LXC 218 | `.65` | Active | `photos.woodhead.tech` |
+| DNS (dnsmasq) | LXC 221 | `.35` | Active | LAN-only (split-horizon) |
+| Step-CA | LXC 222 | `.36` | Active | `step-ca.woodhead.tech` (LAN-only) |
+| PBS 3.4.9-2 | LXC 223 | `.49` | Active | `pbs.woodhead.tech` |
+| Hermes | LXC 224 | `.52` | Active | `hermes.woodhead.tech` |
+| Vaultwarden 1.37.5 | LXC 226 | `.43` | Active | `vault.woodhead.tech` |
+| Static Sites | LXC 228 | `.51` | Active | `docs/resume/lab/homelab/consulting/help/v2mom.woodhead.tech` |
+| draw.io 32.8.3 | LXC 229 | `.53` | Active | `draw.woodhead.tech` |
+| Immich | LXC 230 | `.55` | Active | `immich.woodhead.tech` |
+| wger | LXC 231 | `.58` | Active | `wger.woodhead.tech` |
+| Mealie | LXC 232 | `.61` | Active | `recipes.woodhead.tech` |
+| Yarnl | LXC 233 | `.62` | Active | `yarnl.woodhead.tech` |
+| Waaagh | LXC 234 | `.63` | Active | `waaagh.woodhead.tech` |
+| NetBox 4.7 | LXC 235 | `.66` | Active | `netbox.woodhead.tech` |
+| TrueNAS Scale 24.10.2.4 | VM 300 | `.40` | Active | `nas.woodhead.tech` |
+| Home Assistant OS | VM 301 | `.41` | Active | `home.woodhead.tech` |
+| Talos K8s (v1.12.12 / v1.35.12) | VMs 400, 410–411 | `.100–.112` | Active | K8s API `:6443` |
+
+**Decommissioned (configs retained for reference/redeploy):** `recipe-site` (201, replaced by Mealie/wger/Yarnl), `jellyfin` (204), `openclaw` (206), `libby-alert` (209, PBS `ct/209`), `sdr-scanner` (210), `zigbee2mqtt` (214, was on zotac), `claude-os` (215), `pwnagotchi` (216, stopped), `ollama` (217), `omada` (225), `ragnar` (227), `alertmind` (container on 205), and `zotac` node (`.147`).
 
 ## Adding New Services
 
 ### New LXC Service
-
-1. Create `terraform/lxc-<name>.tf` with a `proxmox_virtual_environment_container` resource
-2. Add variables to `terraform/lxc-variables.tf`
-3. Add Traefik route in `ansible/files/traefik/dynamic/<name>.yml`
-4. Create Ansible playbook in `ansible/playbooks/setup-<name>.yml`
-5. Add host to `ansible/inventory/hosts.yml` under `lxc_services`
-6. Run `make apply` then `make traefik`
+1. Create `terraform/lxc-<name>.tf` and add variables to `terraform/lxc-variables.tf`
+2. Add Traefik route in `ansible/files/traefik/dynamic/<name>.yml` (include `authentik@file` if protected)
+3. Create Ansible playbook in `ansible/playbooks/setup-<name>.yml` (pin Docker images by digest)
+4. Add host to `ansible/inventory/hosts.yml` and service group in `ansible/vars/service_groups.yml`
+5. Run `make apply-lxc`, deploy with Ansible, then `make traefik`
 
 ### New K8s Workload
-
 1. Add manifests to `k8s/<app>/`
-2. Uncomment the K8s catch-all route in `ansible/files/traefik/dynamic/k8s-ingress.yml`
+2. Enable the K8s catch-all route in `ansible/files/traefik/dynamic/k8s-ingress.yml`
 3. Run `make traefik` to update routing
-
-## Scaling K8s
-
-Update `terraform.tfvars`:
-```hcl
-controlplane_count = 3
-controlplane_ips   = ["192.168.86.101", "192.168.86.102", "192.168.86.103"]
-
-worker_count = 5
-worker_ips   = ["192.168.86.111", "192.168.86.112", "192.168.86.113", "192.168.86.114", "192.168.86.115"]
-```
-
-Then `make apply` and `make bootstrap`.
-
-## Roadmap
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for full details, IP plan, and hardware considerations.
-
-| Service          | Type | Status      | Subdomain                  |
-|------------------|------|-------------|----------------------------|
-| TrueNAS Scale    | VM   | Ready       | `nas.woodhead.tech`        |
-| ARR Stack        | LXC  | Ready       | `sonarr/radarr/prowlarr.*` |
-| Plex             | LXC  | Ready       | `plex.woodhead.tech`       |
-| Jellyfin         | LXC  | Ready       | `jellyfin.woodhead.tech`   |
-| Home Assistant   | VM   | Ready       | `home.woodhead.tech`       |
-| Monitoring       | LXC  | Ready       | `grafana.woodhead.tech`    |
-| OpenClaw         | LXC  | Ready       | `claw.woodhead.tech`       |
-| Authentik SSO    | LXC  | Ready       | `auth.woodhead.tech`       |
-| WireGuard VPN    | LXC  | Ready       | UDP 51820 (not HTTP)       |
-| Libby Alert      | LXC  | Decommissioned 2026-12-10 | `alert.woodhead.tech` (redeploy: docs-site/docs/services/libby-alert.md) |
-| SDR Scanner      | LXC  | Ready       | `scanner.woodhead.tech`    |
-| Kanboard         | LXC  | Ready       | `tasks.woodhead.tech`      |
-| Email Server     | LXC  | Ready       | `mail.woodhead.tech`       |
-| Docusaurus       | LXC  | Ready       | `docs.woodhead.tech`       |
-| Resume Site      | LXC  | Ready       | `resume.woodhead.tech`     |
-| PXE Boot Server  | LXC  | Ready       | LAN-only (no subdomain)    |
-| Zigbee2MQTT      | LXC  | Ready       | LAN-only (MQTT :1883)      |
-| Claude OS        | LXC  | Ready       | `claude-os.woodhead.tech`  |
-
-Traefik routes for all planned services are stubbed out in `ansible/files/traefik/dynamic/` -- uncomment as you deploy each service.
-
-## Migrating to kubeadm
-
-If Talos doesn't fit your needs, the Terraform VM configs can be reused with a standard Ubuntu/Debian cloud image. Swap the `cdrom` block for a `clone` from a cloud-init template and add Ansible roles for kubeadm setup.

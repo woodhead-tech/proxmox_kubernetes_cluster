@@ -5,38 +5,38 @@ title: Monitoring
 
 # Monitoring Stack
 
-LXC 205 | `192.168.86.25` | Prometheus :9090, Grafana :3000, Alertmanager :9093
+LXC 205 (`tower1`, Ceph `vmdata`) | `192.168.86.25` | Prometheus `v3.17.0` :9090, Grafana `13.4.0` :3000, Alertmanager `v0.35.1` :9093, Host Board :8090
 
 ## Components
 
 | Service | Port | Purpose |
 |---|---|---|
-| Prometheus | 9090 | Metrics collection + TSDB (30-day retention) |
-| Grafana | 3000 | Dashboards + visualization |
-| Alertmanager | 9093 | Alert routing (Discord, Twilio SMS, HA Alexa) |
-| Node Exporter | 9100 | Host metrics for the monitoring LXC |
-| cAdvisor | 8080 | Docker container metrics |
-| Blackbox Exporter | 9115 | HTTP/ICMP service probes |
-| PVE Exporter | 9221 | Proxmox VE API metrics |
-| NUT Exporter (tc3) | 9199 | UPS metrics for thinkcentre3 |
-| NUT Exporter (tower1) | 9198 | UPS metrics for tower1 |
-| NUT Exporter (zotac) | 9197 | UPS metrics for zotac |
-| Dexcom Exporter | 9666 | Glucose CGM readings |
-| Twilio Relay | 9667 | SMS webhook relay for glucose alerts |
-| **Healer** | **9110** | **Auto-remediation webhook receiver** |
-| Docs Site | 8081 | Docusaurus static site (docs.woodhead.tech) |
-| Resume Site | 8082 | Hugo static site (resume.woodhead.tech) |
-| Landing Site | 8083 | Service link tree (lab.woodhead.tech) |
+| Prometheus (`v3.17.0`) | 9090 | Metrics collection + TSDB (30-day retention, 48 alert rules) |
+| Grafana (`13.4.0`) | 3000 | Dashboards + visualization (behind Authentik SSO) |
+| Alertmanager (`v0.35.1`) | 9093 | Direct Discord alert routing + healthchecks.io dead-man's switch (`Watchdog` alert) |
+| Host Board (`nginx 1.28`) | 8090 | Standalone host/guest dashboard (`hosts.woodhead.tech`, `?wall=1` wall mode) |
+| Node Exporter | 9100 | Host metrics (4 hypervisors + 13 LXCs; hypervisors include thin-pool metadata textfile collector) |
+| cAdvisor (`v0.61.1`) | 8080 | Docker container metrics (LXC 205 only) |
+| Blackbox Exporter (`v0.30.0`) | 9115 | HTTP/HTTPS/auth/insecure/ICMP/TLS/DNS service probes |
+| PVE Exporter (`3.12.0`) | 9221 | Proxmox VE API metrics (authoritative guest CPU via `pve_cpu_usage_ratio`) |
+| Nest Exporter | 9668 | Google Nest Wifi status + L2 loop reflection counter |
+| NUT Exporter (`tc3`) | 9199 | UPS metrics for `thinkcentre3` (only scraped UPS; `zotac` decommissioned) |
+| Booth / Netmap | 8088 / 8089 | Photo booth (`booth.woodhead.tech`) and interactive network map (`netmap.woodhead.tech`) |
+| Watchdog cron | -- | `/opt/watchdog` every 5 min (ceph, corosync, arp, nfs, etcd) -> deduplicated Discord + healthchecks.io |
+
+:::note Static Sites Moved
+Static web sites (`docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) moved off the monitoring LXC to dedicated `static-sites` LXC 228 (`192.168.86.51`). `alertmind` was decommissioned 2026-12-11.
+:::
 
 ## Deploy
 
+`make monitoring` and `make watchdog` read Discord webhooks and healthchecks.io heartbeat URLs from Vaultwarden via `BW_SESSION`:
+
 ```bash
-make monitoring \
-  DISCORD_WEBHOOK="..." \
-  GRAFANA_PASSWORD="..." \
-  PVE_USER=monitoring@pve \
-  PVE_TOKEN_NAME=prometheus \
-  PVE_TOKEN_VALUE="..."
+export BW_SESSION=$(bw unlock --raw)
+make monitoring
+make watchdog
+make hypervisor-exporter   # Proxmox host node-exporter + thin-pool metrics (serial: 1)
 ```
 
 ## Dashboards
@@ -97,14 +97,12 @@ Current remediation map:
 | ServiceDown | Radarr | `docker restart radarr` on arr-stack |
 | ServiceDown | Prowlarr | `docker restart prowlarr` on arr-stack |
 | ServiceDown | Bazarr | `docker restart bazarr` on arr-stack |
-| ServiceDown | Overseerr | `docker restart overseerr` on arr-stack |
+| ServiceDown | Seerr | `docker restart seerr` on arr-stack |
 | ServiceDown | Plex | `systemctl restart plexmediaserver` on plex LXC |
 | ServiceDown | Grafana | `docker compose restart grafana` on monitoring |
 | ServiceDown | Traefik | `systemctl restart traefik` on traefik LXC |
 | ServiceDown | Authentik | `docker compose restart server` on authentik LXC |
 | ServiceDown | Hermes | `systemctl restart hermes-dashboard` on hermes LXC |
-| ServiceDown | Kodi bridge | `systemctl restart kodi-bridge && kodi` on tv-kiosk |
-| ServiceDown | Recipe site | `docker compose restart` on recipe-site LXC |
 
 **Update the healer config (no restart needed for new rules — restart is needed):**
 ```bash

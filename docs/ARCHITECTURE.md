@@ -35,7 +35,8 @@ and resource allocation.
                         +-----+-----+
                               |
                         +-----+-----+
-                        | ISP Modem |
+                        |Ziply Fiber|
+                        |    ONT    |
                         +-----+-----+
                               |
                    +----------+----------+
@@ -46,192 +47,134 @@ and resource allocation.
                    | WiFi                |
                    +----------+----------+
                               |
-                         192.168.86.0/24 (flat LAN)
+                Dell X1026 (192.168.86.0/24 flat LAN)
                               |
-          +-------------------+-------------------+-------------------+-------------------+
-          |                   |                   |                   |                   |
-    +-----+------+    +------+------+    +-------+-------+    +-----+------+    +-------+------+
-    | Proxmox    |    | Proxmox    |    | Proxmox       |    | Proxmox    |    | Proxmox      |
-    | Node 1     |    | Node 2     |    | Node 3        |    | tower1     |    | zotac        |
-    | 192.168.86 |    | 192.168.86 |    | 192.168.86    |    | 192.168.86 |    | 192.168.86   |
-    | .29        |    | .30        |    | .31           |    | .130       |    | .147         |
-    +-----+------+    +------+------+    +-------+-------+    +-----+------+    +-------+------+
-          |                   |                   |                   |                   |
-          +------------------ Ceph Storage Mesh (replication across nodes) -----------------+
+          +-------------------+-------------------+-------------------+
+          |                   |                   |                   |
+    +-----+------+    +------+------+    +-------+-------+    +-----+------+
+    | pve1       |    | pve2        |    | pve3          |    | tower1     |
+    |thinkcentre1|    |thinkcentre2 |    |thinkcentre3   |    |            |
+    | .29 (8 GB) |    | .30 (8 GB)  |    | .31 (8 GB)    |    |.130 (32 GB)|
+    | Ceph osd.0 |    | Ceph osd.2  |    | Ceph osd.1    |    | (no OSD)   |
+    +-----+------+    +------+------+    +-------+-------+    +-----+------+
+          |                   |                   |                   |
+          +------------- Ceph Squid 19.2.7 (vmdata, 3x SSD) ----------+
           |
-          |   +----- VMs + LXCs distributed across nodes -----+
-          |   |                                                |
-     +----+---+----+   +----------+   +----------+   +--------+---+
-     | Traefik     |   | Recipe   |   | ARR      |   | K8s Cluster|
-     | LXC 200     |   | Site     |   | Stack    |   |            |
-     | .86.20      |   | LXC 201  |   | LXC 202  |   | CP: .101   |
-     | :80 :443    |   | .21 :80  |   | .22      |   | W1: .111   |
-     +------+------+   +----------+   +----------+   | W2: .112   |
-            |                                         | VIP: .100  |
-            |   +----------+   +----------+           +------------+
-            |   | Plex     |   | Jellyfin |
-            |   | LXC 203  |   | LXC 204  |
-            |   | .23      |   | .24      |
-            |   | :32400   |   | :8096    |
-            |   | iGPU     |   | iGPU     |
-            |   +----------+   +----------+
+          |   +----- Proxmox VE 9.3.1 / Corosync 3.2.0 guests -----+
+          |
+     +----+---+----+
+     | Traefik     |  LXC 200 (.20, pve1) -- Traefik v3.8.2, TLS DNS-01
+     | :80 :443    |  All *.woodhead.tech HTTP/HTTPS enters here
+     +------+------+
             |
-            |   +----------+   +--------------+
-            |   | TrueNAS  |   | Home         |
-            |   | VM 300   |   | Assistant    |
-            |   | .40      |   | VM 301       |
-            |   | NFS:2049 |   | .41 :8123    |
-            |   +----------+   +--------------+
+            +-- Core / Security (pve1):
+            |     Authentik 2026.11.0 (207, .28) | WireGuard (208, .39)
+            |     dnsmasq (221, .35) | Step-CA (222, .36) | Vaultwarden (226, .43)
             |
-            |   +----------+   +----------+   +-----------+
-            |   | Monitoring|   | OpenClaw |   | Authentik |
-            |   | LXC 205  |   | LXC 206  |   | LXC 207   |
-            |   | .25      |   | .26      |   | .28       |
-            |   | :9090    |   | :18789   |   | :9091     |
-            |   | :3000    |   +----------+   +----------+
-            |   | :9093    |
-            |   | -> Discord|   +-----------+   +-----------+
-            |   | + Dexcom  |   | WireGuard |   |           |
-            |   |   glucose |   | LXC 208   |   |           |
-            |   +----------+   | .39       |   |           |
-            |                  | UDP:51820 |   |           |
-            |                  +-----------+   +-----------+
+            +-- Media & Storage:
+            |     TrueNAS Scale 24.10.2.4 VM 300 (.40, tower1) -- ZFS + NFSv4.2
+            |     ARR Stack (202, .22, pve2) -- 12 Docker apps + Gluetun VPN
+            |     Plex (203, .23, tower1) -- iGPU passthrough
             |
-            |   +----------+
-            |   | SDR      |
-            |   | Scanner  |
-            |   | LXC 210  |
-            |   | .32      |
-            |   | :3000    |
-            |   | RTL-SDR  |
-            |   +----------+
+            +-- Observability (tower1, vmdata):
+            |     Monitoring (205, .25) -- Prometheus v3.17, Grafana 13.4,
+            |     Alertmanager v0.35.1, Host Board (:8090), booth (:8088),
+            |     netmap (:8089), watchdog cron -> Discord + healthchecks.io
             |
-            |   +----------+   +----------+
-            |   | Kanboard |   | Mail-    |
-            |   | LXC 211  |   | server   |
-            |   | .33      |   | LXC 212  |
-            |   | :8000    |   | .34      |
-            |   +----------+   | :8080    |
-            |                  | SMTP:25  |
-            |                  +----------+
+            +-- Apps & Infra:
+            |     pve1:   Kanboard (211, .33) | Photos (218, .65) | Hermes (224, .52)
+            |             Static Sites (228, .51) | wger (231, .58) | Mealie (232, .61)
+            |             Yarnl (233, .62) | Home Assistant VM 301 (.41)
+            |     pve2:   PXE (213, .59)
+            |     pve3:   Mailcow (212, .34) | PBS 3.4.9-2 (223, .49)
+            |     tower1: draw.io (229, .53) | Immich (230, .55) | Waaagh (234, .63)
+            |             NetBox 4.7 (235, .66)
             |
-          +------- Standalone Devices (not Proxmox-managed) -------+
-          |                                                         |
-     +----+----------+     +----------------+     +----------------+
-     | Piboard       |     | Klipper        |     | Klipper        |
-     | 192.168.86.131|     | Ender 5 Pro    |     | Ender 3        |  Raspberry Pi 3B
-     | :8080         |     | 192.168.86.136 |     | 192.168.86.138 |  MainsailOS + Klipper
-     | Waveshare 5"  |     | :80 :7125      |     | :80 :7125      |
-     +---------------+     +----------------+     +----------------+
+            +-- Talos K8s Cluster (v1.12.12 / K8s v1.35.12):
+            |     VIP .100 | CP 400 (.101, tower1) | Workers 410 (.111, pve2), 411 (.112, pve3)
             |
-    +-------+-------+
-    | Traefik       |
-    | Routes:       |
-    |  recipes.*    +---> 192.168.86.21:80
-    |  sonarr.*     +---> 192.168.86.22:8989
-    |  radarr.*     +---> 192.168.86.22:7878
-    |  prowlarr.*   +---> 192.168.86.22:9696
-    |  bazarr.*     +---> 192.168.86.22:6767
-    |  requests.*   +---> 192.168.86.22:5055
-    |  sabnzbd.*    +---> 192.168.86.22:8080
-    |  whisparr.*   +---> 192.168.86.22:6969
-    |  qbittorrent.*+--> 192.168.86.22:8090
-    |  flaresolverr.+--> 192.168.86.22:8191
-    |  nas.*        +---> 192.168.86.40:443
-    |  home.*       +---> 192.168.86.41:8123
-    |  claw.*       +---> 192.168.86.26:18789
-    |  auth.*       +---> 192.168.86.28:9091
-    |  grafana.*    +---> 192.168.86.25:3000
-    |  prometheus.* +---> 192.168.86.25:9090
-    |  scanner.*    +---> 192.168.86.32:3000
-    |  tasks.*      +---> 192.168.86.33:8000
-    |  mail.*       +---> 192.168.86.34:8080
-    |  docs.*       +---> 192.168.86.25:3080
-    |  consulting.* +---> 192.168.86.25:8085
-    |  ender3.*     +---> 192.168.86.138:80
-    |  traefik.*    +---> dashboard (local)
-    +---------------+
+            +-- Standalone Devices (not Proxmox-managed):
+                  Elegoo CC2 (.54) | Piboard Pi 3B (.131) | Klipper Ender 5 Pro (.136) & Ender 3 (.138)
 ```
 
 ---
 
 ## IP Address Allocation
 
-| IP              | Hostname         | Type   | VM ID | Purpose                             |
-|-----------------|------------------|--------|-------|-------------------------------------|
-| 192.168.86.1        | nest-gateway     | Router | --    | Google Nest WiFi Pro (NAT, DHCP, DNS)|
-| 192.168.86.29      | pve1             | Host   | --    | Proxmox node 1                      |
-| 192.168.86.30      | pve2             | Host   | --    | Proxmox node 2                      |
-| 192.168.86.31      | pve3             | Host   | --    | Proxmox node 3 (optional)           |
-| 192.168.86.130     | tower1           | Host   | --    | Proxmox node 4 (tower)              |
-| 192.168.86.147     | zotac            | Host   | --    | Proxmox node 5 (Zotac mini PC)      |
-| 192.168.86.20      | traefik          | LXC    | 200   | Reverse proxy, TLS termination      |
-| 192.168.86.21      | recipe-site      | LXC    | 201   | Go + SQLite recipe app              |
-| 192.168.86.22      | arr-stack        | LXC    | 202   | Docker: Sonarr, Radarr, etc.        |
-| 192.168.86.23      | plex             | LXC    | 203   | Plex Media Server + iGPU            |
-| 192.168.86.24      | (free)           | --     | --    | was jellyfin (decommissioned)       |
-| 192.168.86.25      | monitoring       | LXC    | 205   | Prometheus, Grafana, Alertmanager, Healer (auto-remediation) |
-| 192.168.86.26      | (free)           | --     | --    | was openclaw (decommissioned)       |
-| 192.168.86.28      | authentik        | LXC    | 207   | Identity provider (Authentik SSO, OIDC)    |
-| 192.168.86.33      | kanboard         | LXC    | 211   | Kanboard task queue                 |
-| 192.168.86.34      | mailserver       | LXC    | 212   | Mailcow email (woodhead.tech)       |
-| 192.168.86.36      | step-ca          | LXC    | 222   | Step-CA SSH certificate authority   |
-| 192.168.86.37      | claude-os        | LXC    | 215   | Claude OS AI memory system (paused) |
-| 192.168.86.39      | wireguard        | LXC    | 208   | WireGuard VPN (wg0 remote + wg1 ShopStack) |
-| 192.168.86.40      | truenas          | VM     | 300   | NAS, ZFS, NFS/SMB (direct SATA passthrough on tower1) |
-| 192.168.86.41      | homeassistant    | VM     | 301   | Home Assistant OS + Zigbee2MQTT     |
-| 192.168.86.42      | (free)           | --     | --    | was ollama (decommissioned — iGPU too slow) |
-| 192.168.86.43      | (free)           | --     | --    | was unifi (decommissioned)          |
-| 192.168.86.44      | zigbee2mqtt      | LXC    | 214   | Zigbee2MQTT + Mosquitto (on zotac)  |
-| 192.168.86.52      | hermes           | LXC    | 224   | Hermes AI agent (Discord gateway, claude-opus-4-6) |
-| 192.168.86.46      | tv-kiosk         | LXC    | 225   | Kodi media center (living room TV, on zotac, /dev/dri passthrough) |
-| 192.168.86.49      | pbs              | LXC    | 223   | Proxmox Backup Server (pbs-tc3 datastore) |
-| 192.168.86.131     | piboard          | Pi     | --    | Raspberry Pi 3B monitoring dashboard|
-| 192.168.86.136     | klipper-ender5pro| Pi     | --    | Klipper 3D printer (Ender 5 Pro)    |
-| 192.168.86.137     | ubuntu-laptop    | Client | --    | Ubuntu laptop (workstation)         |
-| 192.168.86.138     | klipper-ender3   | Pi     | --    | Klipper 3D printer (Ender 3)        |
-| 192.168.86.173     | cachy            | Client | --    | Lenovo Legion Go (CachyOS/KDE, primary dev machine) |
-| 192.168.86.100     | k8s-vip          | VIP    | --    | Kubernetes API endpoint             |
-| 192.168.86.101     | talos-cp-0       | VM     | 400   | K8s control plane (tower1)          |
-| 192.168.86.111     | talos-worker-0   | VM     | 410   | K8s worker (tower1)                 |
-| 192.168.86.112     | talos-worker-1   | VM     | 411   | K8s worker (thinkcentre3)           |
-| 192.168.86.113     | talos-worker-2   | VM     | 412   | K8s worker (zotac)                  |
-| 192.168.86.150-199 | metallb-pool     | K8s    | --    | MetalLB LoadBalancer IPs            |
-| 192.168.86.200-254 | dhcp-pool        | DHCP   | --    | Dynamic client addresses            |
+Active cluster inventory (verified 2026-12-12/13; `zotac` `.147` decommissioned 2026-06-10):
+
+| IP                 | Hostname          | Type   | VMID | Node   | Disk      | Purpose |
+|--------------------|-------------------|--------|------|--------|-----------|---------|
+| 192.168.86.1       | nest-gateway      | Router | --   | --     | --        | Google Nest WiFi Pro (NAT, DHCP, DNS, WiFi) |
+| 192.168.86.29      | pve1 (thinkcentre1)| Host  | --   | --     | --        | Proxmox VE 9.3.1 node 1 (7.8 GB RAM, Ceph `osd.0`) |
+| 192.168.86.30      | pve2 (thinkcentre2)| Host  | --   | --     | --        | Proxmox VE 9.3.1 node 2 (7.8 GB RAM, Ceph `osd.2`) |
+| 192.168.86.31      | pve3 (thinkcentre3)| Host  | --   | --     | --        | Proxmox VE 9.3.1 node 3 (7.8 GB RAM, Ceph `osd.1`, Rack UPS NUT) |
+| 192.168.86.130     | tower1            | Host   | --   | --     | --        | Proxmox VE 9.3.1 node 4 (32 GB RAM, no Ceph OSD) |
+| 192.168.86.20      | traefik           | LXC    | 200  | pve1   | local-lvm | Traefik v3.8.2 reverse proxy + TLS termination |
+| 192.168.86.22      | arr-stack         | LXC    | 202  | pve2   | local-lvm | 12 media containers + Gluetun VPN (NFS `/media`) |
+| 192.168.86.23      | plex              | LXC    | 203  | tower1 | local-lvm | Plex Media Server + iGPU passthrough (NFS `/media`) |
+| 192.168.86.25      | monitoring        | LXC    | 205  | tower1 | vmdata    | Prometheus v3.17, Grafana 13.4, Alertmanager, Host Board, booth, netmap, watchdog |
+| 192.168.86.28      | authentik         | LXC    | 207  | pve1   | local-lvm | Authentik 2026.11.0 SSO (`forwardAuth` + Proxmox OIDC) |
+| 192.168.86.33      | kanboard          | LXC    | 211  | pve1   | local-lvm | Kanboard task manager (`tasks.woodhead.tech`) |
+| 192.168.86.34      | mailserver        | LXC    | 212  | pve3   | local-lvm | Mailcow email server (Mailgun outbound relay) |
+| 192.168.86.35      | dns               | LXC    | 221  | pve1   | local-lvm | dnsmasq split-horizon DNS (`*.woodhead.tech` -> `.20`) |
+| 192.168.86.36      | step-ca           | LXC    | 222  | pve1   | local-lvm | Smallstep step-ca internal SSH CA |
+| 192.168.86.38      | pwnagotchi        | LXC    | 216  | pve3   | local-lvm | Stopped / decommissioned (still present in `pct list`) |
+| 192.168.86.39      | wireguard         | LXC    | 208  | pve1   | local-lvm | WireGuard VPN (`wg0` remote + `wg1` ShopStack) |
+| 192.168.86.40      | truenas           | VM     | 300  | tower1 | local-lvm | TrueNAS Scale 24.10.2.4 NAS (16 GB RAM, ZFS, NFSv4.2) |
+| 192.168.86.41      | homeassistant     | VM     | 301  | pve1   | local-lvm | Home Assistant OS VM (`:8123`, no guest agent) |
+| 192.168.86.43      | vaultwarden       | LXC    | 226  | pve1   | local-lvm | Vaultwarden 1.37.5 password vault (TLS `:443`) |
+| 192.168.86.49      | pbs               | LXC    | 223  | pve3   | local-lvm | Proxmox Backup Server 3.4.9-2 (`pbs-tc3`, `:8007`) |
+| 192.168.86.51      | static-sites      | LXC    | 228  | pve1   | local-lvm | Static web sites (`docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) |
+| 192.168.86.52      | hermes            | LXC    | 224  | pve1   | local-lvm | Hermes AI agent/dashboard (`:9119`) |
+| 192.168.86.53      | drawio            | LXC    | 229  | tower1 | vmdata    | Self-hosted draw.io 32.8.3 (`draw.woodhead.tech`) |
+| 192.168.86.54      | elegoo-cc2        | Device | --   | --     | --        | Elegoo Centauri Carbon 2 (`cc2.woodhead.tech`) |
+| 192.168.86.55      | immich            | LXC    | 230  | tower1 | vmdata    | Immich photo/video library (`:2283`) |
+| 192.168.86.58      | wger              | LXC    | 231  | pve1   | local-lvm | wger workout tracker (`wger.woodhead.tech`) |
+| 192.168.86.59      | pxe               | LXC    | 213  | pve2   | local-lvm | PXE boot server (proxy-DHCP + TFTP + HTTP) |
+| 192.168.86.61      | mealie            | LXC    | 232  | pve1   | local-lvm | Mealie recipe manager (`recipes.woodhead.tech`) |
+| 192.168.86.62      | yarnl             | LXC    | 233  | pve1   | local-lvm | Yarnl crochet tracker (`yarnl.woodhead.tech`) |
+| 192.168.86.63      | waaagh            | LXC    | 234  | tower1 | vmdata    | Waaagh 40k army tracker (`:8040`; moved from pve1 2026-12-12) |
+| 192.168.86.65      | photos            | LXC    | 218  | pve1   | local-lvm | Graduation photos upload app (moved from `.45`) |
+| 192.168.86.66      | netbox            | LXC    | 235  | tower1 | vmdata    | NetBox 4.7 DCIM/IPAM (`:8080`; moved from pve1 2026-12-12) |
+| 192.168.86.100     | k8s-vip           | VIP    | --   | --     | --        | Talos Kubernetes API VIP (`:6443`) |
+| 192.168.86.101     | talos-cp-0        | VM     | 400  | tower1 | vmdata    | Talos v1.12.12 / K8s v1.35.12 control plane |
+| 192.168.86.111     | talos-worker-0    | VM     | 410  | pve2   | local-lvm | Talos v1.12.12 / K8s v1.35.12 worker |
+| 192.168.86.112     | talos-worker-1    | VM     | 411  | pve3   | local-lvm | Talos v1.12.12 / K8s v1.35.12 worker |
+| 192.168.86.131     | piboard           | Pi     | --   | --     | --        | Raspberry Pi 3B monitoring dashboard |
+| 192.168.86.136     | klipper-ender5pro | Pi     | --   | --     | --        | Klipper 3D printer (Ender 5 Pro; offline) |
+| 192.168.86.137     | ubuntu-laptop     | Client | --   | --     | --        | Ubuntu workstation |
+| 192.168.86.138     | klipper-ender3    | Pi     | --   | --     | --        | Klipper 3D printer (Ender 3; offline) |
+| 192.168.86.150-199 | metallb-pool      | K8s    | --   | --     | --        | MetalLB L2 LoadBalancer IPs |
+| 192.168.86.154     | lenovo-go         | Client | --   | --     | --        | Lenovo Legion Go (wired; WiFi `.152`) |
+| 192.168.86.210     | dell-x1026        | Switch | --   | --     | --        | Dell Networking X1026 24-port managed switch |
+
+**Decommissioned / freed IPs:** `.21` (recipe-site), `.24` (jellyfin), `.26` (openclaw), `.27` (libby-alert, 2026-12-10), `.32` (sdr-scanner), `.37` (claude-os), `.42` (ollama), `.44` (zigbee2mqtt on zotac), `.46` (tv-kiosk), `.50` (ragnar / Nest Wifi mesh point), `.113` (talos-worker-2 on zotac), `.147` (zotac node). `.207` (`netsvc1`) is a planned secondary DNS/NTP box (Kanboard #286, not yet built).
 
 ---
 
 ## Traffic Flow: External
 
-An external request to `https://recipes.woodhead.tech`:
+An external request to `https://recipes.woodhead.tech` (Mealie, Authentik-protected):
 
 ```
 1. CLIENT                  DNS query: recipes.woodhead.tech
        |
        v
 2. CLOUDFLARE DNS          Returns public IP (WAN) via A record
-       |                   (Updated every 5 min by DDNS)
+       |                   (Updated every 5 min by DDNS cron on pve1 + healthchecks.io ping)
        v
-3. ISP MODEM               Passes traffic to Google Nest
-       |
-       v
-4. GOOGLE NEST             Receives on public IP :443
+3. ZIPLY ONT -> NEST       Receives on public IP :443
        |                   Port forward: :443 -> 192.168.86.20:443
        v
-5. TRAEFIK (192.168.86.20) Terminates TLS (wildcard *.woodhead.tech cert)
+4. TRAEFIK (192.168.86.20) Terminates TLS (wildcard *.woodhead.tech cert)
        |                   Matches route: Host(`recipes.woodhead.tech`)
-       |                   Proxies to backend: http://192.168.86.21:80
+       |                   Runs forwardAuth middleware -> Authentik (.28:9000)
        v
-6. RECIPE SITE (192.168.86.21) Nginx :80 -> Go app :8080
-       |                   Returns HTML response
-       v
-7. TRAEFIK                 Wraps response in TLS, sends back
+5. MEALIE (192.168.86.61)  Proxies authenticated request to http://192.168.86.61:80
        |
        v
-8. GOOGLE NEST             Reverse NAT: 192.168.86.20 -> public IP
-       |
-       v
-9. CLIENT                  Receives HTTPS response with valid cert
+6. TRAEFIK -> NEST -> CLIENT
 ```
 
 **Port forwarding (Google Nest -> LAN):**
@@ -252,14 +195,9 @@ Configure via Google Home app > WiFi > Settings > Advanced Networking > Port Man
 
 ## Traffic Flow: Internal
 
-Internal clients resolve `*.woodhead.tech` via the `dns` LXC (dnsmasq,
-`192.168.86.35`, VMID 221), which answers `*.woodhead.tech` and the apex with
-Traefik (`192.168.86.20`) and forwards everything else to 1.1.1.1 / 8.8.8.8.
-It replaced AdGuard (decommissioned 2026-09-29). The router does not hairpin
-NAT, so clients that resolve to the public IP get "connection refused"; the
-router/DHCP DNS must point at `192.168.86.35`. Config: `ansible/playbooks/setup-dns.yml`.
-Single resolver today (no redundancy). `mail.woodhead.tech` also resolves to
-Traefik, which serves only the Mailcow web UI; IMAP/SMTP are direct to `.34`.
+**Verified live 2026-12-12:** Google Nest DHCP hands clients only itself (`192.168.86.1`), and all Proxmox nodes and guests use `.1` then `8.8.8.8`, resolving `*.woodhead.tech` to the public IP. **Hairpin NAT works** (containers and LAN clients reach services through the public IP -> Traefik `.20`).
+
+A split-horizon `dns` LXC (dnsmasq, `192.168.86.35`, VMID 221, `ansible/playbooks/setup-dns.yml`, replaced AdGuard on 2026-09-29) is also running and probed by Prometheus (`blackbox-dns`), answering `*.woodhead.tech` with `192.168.86.20` and forwarding other queries upstream, though no hosts currently point at it. There is no secondary resolver (`netsvc1` `.207` is not yet built; Kanboard #286). `mail.woodhead.tech` resolves to Traefik for the web UI; IMAP/SMTP go direct to `.34`.
 
 ---
 
@@ -273,7 +211,7 @@ Traefik, which serves only the Mailcow web UI; IMAP/SMTP are direct to `.34`.
                     +--------v----------+
                     |   Cloudflare DNS  |  Authoritative for woodhead.tech
                     |   (free tier)     |  A record: *.woodhead.tech -> public IP
-                    +-------------------+  Updated by DDNS every 5 min
+                    +-------------------+  Updated by DDNS cron on pve1 every 5 min
 
 
                     +-------------------+
@@ -281,21 +219,16 @@ Traefik, which serves only the Mailcow web UI; IMAP/SMTP are direct to `.34`.
                     +--------+----------+
                              |
                     +--------v----------+
-                    | Router / DHCP     |  Hands out 192.168.86.35 as DNS
-                    |  (192.168.86.1)   |
-                    +--------+----------+
-                             |
-                    +--------v----------+
-                    | dnsmasq (dns LXC) |  *.woodhead.tech -> 192.168.86.20
-                    | (192.168.86.35)   |  others -> 1.1.1.1 / 8.8.8.8
+                    | Router / DHCP     |  Hands out 192.168.86.1 (hairpin NAT works)
+                    |  (192.168.86.1)   |  (Optional split-horizon dnsmasq at .35)
                     +-------------------+
 ```
 
 **DNS record management:**
 - **Registrar:** Squarespace (nameservers pointed to Cloudflare)
 - **Authoritative DNS:** Cloudflare (free tier)
-- **DDNS updates:** Cron script on Proxmox node (every 5 min)
-- **Internal resolution:** dnsmasq split-horizon on the `dns` LXC (`192.168.86.35`) once the router/DHCP points at it
+- **DDNS updates:** Cron script on `pve1` every 5 min with healthchecks.io heartbeat (`cloudflare-ddns`)
+- **Split-horizon DNS (optional):** dnsmasq on the `dns` LXC (`192.168.86.35`)
 
 ---
 
@@ -358,15 +291,15 @@ obtained via Cloudflare DNS-01 challenges.
     |   |      |      |    |
     v   v      v      v    v
 +-------+-+ +------+ +----------+
-|ARR Stack| |Recipe| |K8s Pods  |
-|(media)  | |Site  | |(future)  |
+|ARR Stack| |Apps  | |K8s Pods  |
+|(media)  | |LXCs  | |          |
 +----+----+ +------+ +----------+
      |
 +----v-----------+
 | Monitoring     |  Scrapes all services via
 | (Prometheus)   |  PVE Exporter, Blackbox,
-| (observes all) |  Traefik metrics, K8s exporters
-|                |  Alerts -> Discord via Alertmanager
+| + Host Board   |  Traefik metrics, hypervisor node-exporter
+| (observes all) |  Alerts -> Discord via Alertmanager + healthchecks.io
 +-------+--------+
         |
         | Prometheus API (/api/v1/query)
@@ -377,37 +310,30 @@ obtained via Cloudflare DNS-01 challenges.
 | 192.168.86.131 |  SSE -> Chromium kiosk (localhost)
 +----------------+
      |
-NFS mount (/media, read-write)
+NFSv4.2 mount (/mnt/truenas-media -> /media)
      |
-+----v-------+ +------------+
-| Plex       | | Jellyfin   |
-| (media)    | | (media)    |
-+------------+ +------------+
-     |              |
-NFS mount (/media, read-only)
++----v-------+
+| Plex       |
+| (media)    |
++------------+
 ```
 
 **Hard dependencies (service won't function without):**
-- All services -> Google Nest gateway (routing, DHCP, DNS)
-- All external access -> Traefik (TLS, routing)
-- Protected services -> Authentik (forwardAuth SSO, OIDC)
+- All services -> Google Nest gateway (routing, DHCP, DNS, hairpin NAT)
+- All external access -> Traefik v3.8.2 (TLS, routing)
+- Protected services -> Authentik 2026.11.0 (forwardAuth SSO, Proxmox OIDC)
 - Remote VPN access -> WireGuard (UDP 51820 port forward required)
-- ARR stack media storage -> TrueNAS (NFS at `/media`)
-- Plex/Jellyfin media library -> TrueNAS (NFS at `/media`, read-only)
-- Plex/Jellyfin transcoding -> iGPU (`/dev/dri` passthrough from Proxmox host)
+- ARR stack media storage -> TrueNAS 24.10.2.4 (NFSv4.2 at `/media`)
+- Plex media library -> TrueNAS (NFSv4.2 at `/media`)
+- Plex transcoding -> iGPU (`/dev/dri` passthrough from `tower1`)
 
 **Soft dependencies (service works but with reduced functionality):**
-- ARR stack without TrueNAS: uses local `/media` directory (no NAS)
-- Plex/Jellyfin without TrueNAS: no media to serve
-- Plex/Jellyfin without iGPU: falls back to software transcoding (CPU-heavy)
+- Plex without iGPU: falls back to software transcoding (CPU-heavy)
 - Protected services without Authentik: accessible via direct IP:port only (Traefik blocks)
 - Services without Traefik: accessible via direct IP:port (no TLS, no subdomain)
 - K8s without MetalLB: ClusterIP services only (no external access)
 - Monitoring without PVE token: Proxmox metrics unavailable (all other scrapes still work)
-- Monitoring without Discord webhook: alerts fire but no notifications sent
-- Monitoring without Dexcom credentials: glucose exporter starts but can't poll API
-- Monitoring without Twilio credentials: glucose SMS alerts silently fail
-- Monitoring without K8s manifests: K8s metrics unavailable (deploy kube-state-metrics later)
+- Monitoring without Discord webhook: `make monitoring` refuses to run (webhook pulled from Vaultwarden via `BW_SESSION`)
 - Piboard without Prometheus: dashboard shows "connection lost" overlay (reconnects via SSE)
 - Piboard without Blackbox Exporter: service tiles show unknown status (Prometheus still reachable)
 
@@ -422,193 +348,126 @@ in parallel after the host is ready.
 |-------|----------------------|-------|--------|--------------------------------------------|
 | 1     | TrueNAS              | 300   | 30s    | NFS shares must be ready before consumers   |
 | 2     | Home Assistant       | 301   | 15s    | Smart home should always be running         |
-| auto  | Traefik LXC          | 200   | --     | Starts on boot, no ordering constraint      |
-| auto  | Recipe Site LXC      | 201   | --     | Starts on boot                              |
-| auto  | ARR Stack LXC        | 202   | --     | Starts on boot, NFS mount may retry         |
-| auto  | Plex LXC             | 203   | --     | Starts on boot, iGPU node pinned            |
-| auto  | Jellyfin LXC         | 204   | --     | Starts on boot, iGPU node pinned            |
-| auto  | Monitoring LXC       | 205   | --     | Starts on boot, scrapes all services        |
-| auto  | OpenClaw LXC         | 206   | --     | Starts on boot, AI agent framework          |
-| auto  | Authentik LXC        | 207   | --     | Starts on boot, SSO gateway                 |
-| auto  | WireGuard LXC        | 208   | --     | Starts on boot, VPN tunnel                  |
-| auto  | SDR Scanner LXC      | 210   | --     | Starts on boot, privileged, RTL-SDR USB     |
-| auto  | Kanboard LXC         | 211   | --     | Starts on boot, task queue for ClawBot      |
-| auto  | Mailserver LXC       | 212   | --     | Starts on boot, Mailcow email stack         |
-| auto  | Zigbee2MQTT LXC      | 214   | --     | Starts on boot, Zigbee bridge (on zotac)    |
-| auto  | Step-CA LXC          | --    | --     | Starts on boot, SSH certificate authority   |
-| auto  | UniFi LXC            | --    | --     | Starts on boot, UniFi Network Application   |
-| auto  | Claude OS LXC        | 215   | --     | Starts on boot, AI memory system            |
-| auto  | Ollama LXC           | 217   | --     | Starts on boot, local LLM inference (iGPU)  |
-| auto  | TV Kiosk LXC         | 225   | --     | Starts on boot, Kodi media center (living room TV) |
-| manual| K8s Cluster          | 400+  | --     | Bootstrapped via `make bootstrap`           |
+| auto  | Traefik LXC          | 200   | --     | Starts on boot (pve1)                       |
+| auto  | ARR Stack LXC        | 202   | --     | Starts on boot (pve2), NFS mount `/media`   |
+| auto  | Plex LXC             | 203   | --     | Starts on boot (tower1), iGPU passthrough   |
+| auto  | Monitoring LXC       | 205   | --     | Starts on boot (tower1, Ceph `vmdata`)      |
+| auto  | Authentik LXC        | 207   | --     | Starts on boot (pve1), SSO + Proxmox OIDC   |
+| auto  | WireGuard LXC        | 208   | --     | Starts on boot (pve1), VPN tunnel           |
+| auto  | Kanboard LXC         | 211   | --     | Starts on boot (pve1)                       |
+| auto  | Mailserver LXC       | 212   | --     | Starts on boot (pve3), Mailcow stack        |
+| auto  | PXE LXC              | 213   | --     | Starts on boot (pve2)                       |
+| auto  | Photos LXC           | 218   | --     | Starts on boot (pve1)                       |
+| auto  | DNS (dnsmasq) LXC    | 221   | --     | Starts on boot (pve1)                       |
+| auto  | Step-CA LXC          | 222   | --     | Starts on boot (pve1), internal SSH CA      |
+| auto  | PBS LXC              | 223   | --     | Starts on boot (pve3), `pbs-tc3` datastore  |
+| auto  | Hermes LXC           | 224   | --     | Starts on boot (pve1)                       |
+| auto  | Vaultwarden LXC      | 226   | --     | Starts on boot (pve1), TLS `:443`           |
+| auto  | Static Sites LXC     | 228   | --     | Starts on boot (pve1)                       |
+| auto  | draw.io LXC          | 229   | --     | Starts on boot (tower1, Ceph `vmdata`)      |
+| auto  | Immich LXC           | 230   | --     | Starts on boot (tower1, Ceph `vmdata`)      |
+| auto  | wger / Mealie / Yarnl| 231–233 | --   | Starts on boot (pve1)                       |
+| auto  | Waaagh / NetBox LXCs | 234–235 | --   | Starts on boot (tower1, Ceph `vmdata`)      |
+| auto  | K8s Cluster          | 400, 410–411 | -- | Talos v1.12.12 / K8s v1.35.12            |
 
 ---
 
 ## Storage Architecture
 
 ```
-+-- Proxmox Node -----------------------------------------+
++-- Proxmox Cluster Storage -------------------------------+
 |                                                          |
-|  Physical Disks:                                         |
-|  +----------+  +----------+  +----------+  +----------+ |
-|  |   sda    |  |   sdb    |  |   sdc    |  |   sdd    | |
-|  | Proxmox  |  | Ceph OSD |  | TrueNAS  |  | TrueNAS  | |
-|  | OS +     |  |          |  | data 1   |  | data 2   | |
-|  | local-lvm|  |          |  | (pass-   |  | (pass-   | |
-|  |          |  |          |  |  through)|  |  through) | |
-|  +----+-----+  +----+-----+  +----+-----+  +----+-----+ |
-|       |              |              |              |      |
-+-------+--------------+--------------+--------------+------+
-        |              |              |              |
-   +----v----+    +----v----+    +----v--------------v----+
-   |local-lvm|    |ceph-pool|    |  TrueNAS ZFS Pool     |
-   |         |    |         |    |  (mirror or RAIDZ1)    |
-   | TrueNAS |    | K8s CP  |    |                        |
-   |  (OS)   |    | K8s     |    |  pool/media            |
-   |   (OS)  |    | Workers |    |   +-- downloads/       |
-   | HAOS    |    |         |    |   +-- movies/          |
-   | Traefik |    |         |    |   +-- tv/              |
-   | Recipe  |    |         |    |   +-- music/           |
-   | ARR     |    |         |    |   +-- books/           |
-   +---------+    +---------+    |                        |
-                                 |  pool/backups          |
-                                 |   +-- proxmox/         |
-                                 |   +-- homeassistant/   |
-                                 +------------------------+
+|  local-lvm (per-node LVM thin)                           |
+|    pve1-3 + tower1 (tower1 thin pool is 83 GB)           |
+|    Most LXCs, HAOS, TrueNAS OS, K8s workers              |
+|                                                          |
+|  vmdata (Ceph Squid 19.2.7 RBD, 3x SSD on pve1-3)       |
+|    ~589 GiB usable (size=3 min_size=2)                   |
+|    K8s CP (400), Monitoring (205), draw.io (229),        |
+|    Immich (230), Waaagh (234), NetBox (235)              |
+|                                                          |
+|  pbs-tc3 (PBS 3.4.9-2 on pve3 CT 223, ~3.8 TB)          |
+|    5 staggered nightly vzdump backup jobs                |
+|                                                          |
+|  TrueNAS ZFS Pool (VM 300 on tower1, SATA passthrough)   |
+|    /mnt/pool/media -> NFSv4.2 /mnt/truenas-media         |
+|      +-- downloads/ | movies/ | tv/ | music/ | books/    |
++----------------------------------------------------------+
 ```
 
-**Storage assignments:**
+**Storage assignments (live cluster):**
 
-| Storage      | Type       | Used By                                        |
-|--------------|------------|-------------------------------------------------|
-| local-lvm    | LVM (SSD)  | TrueNAS OS, HAOS, all LXC disks                 |
-| ceph-pool    | Ceph (3x)  | K8s control plane, K8s workers                  |
-| Passthrough  | Physical   | TrueNAS ZFS data pool (via `qm set -scsi1`)    |
+| Storage      | Type       | Used By                                                                  |
+|--------------|------------|--------------------------------------------------------------------------|
+| `local-lvm`  | LVM thin (per node) | TrueNAS OS, HAOS, K8s workers, most LXCs (tower1 thin pool is small — 83 GB) |
+| `vmdata`     | Ceph RBD (3x SSD, ~589 GiB avail) | Shared storage: K8s CP (400), Monitoring (205), draw.io (229), Immich (230), Waaagh (234), NetBox (235) |
+| `pbs-tc3`    | PBS (CT 223 on pve3, ~3.8 TB) | 5 nightly `vzdump` backup jobs for all guests |
+| `backup-hdd` | Directory (tower1) | Secondary local backup storage |
+| Passthrough  | Physical SATA | TrueNAS ZFS data pool on `tower1` |
 
-**NFS exports (TrueNAS -> LAN):**
+**NFS exports (TrueNAS `192.168.86.40` -> Proxmox hosts `/mnt/truenas-media` via NFSv4.2 -> LXC `mp0`):**
 
-| Export Path            | Mount Point  | Consumer        | Access    |
-|------------------------|--------------|-----------------|-----------|
-| /mnt/pool/media        | /media       | ARR Stack LXC   | Read/write|
-| /mnt/pool/media        | /media       | Plex LXC        | Read-only |
-| /mnt/pool/media        | /media       | Jellyfin LXC    | Read-only |
-| /mnt/pool/backups      | --           | Proxmox, HA     | Read/write|
+| Export Path       | Mount Point | Consumers                                          | Access     |
+|-------------------|-------------|----------------------------------------------------|------------|
+| `/mnt/pool/media` | `/media`    | ARR Stack (202), Plex (203), Monitoring (205), PXE (213), Immich (230) | R/W or R/O |
+
+> **NFS hands-off rule (2026-12-13):** Never stop/reboot NFS-mounting LXCs or unmount `/mnt/truenas-media` before TrueNAS maintenance — client disconnects deadlock TrueNAS's `nfsd` and hang host `umount`. Stopping Docker containers *inside* a running LXC is safe.
 
 ---
 
 ## Resource Allocation
 
-### CPU & Memory
+### Live Guest Allocation (CPU, RAM & Root Disk)
 
-| Service           | Cores | RAM (MB) | CPU Type | Notes                          |
-|-------------------|-------|----------|----------|--------------------------------|
-| TrueNAS           | 4     | 8192     | host     | ZFS ARC cache (~1GB per TB)     |
-| Home Assistant    | 2     | 2048     | host     | USB passthrough support         |
-| K8s Control Plane | 2     | 4096     | x86-64   | Per node, default 1 node        |
-| K8s Workers       | 4     | 8192     | x86-64   | Per node, default 2 nodes       |
-| Traefik LXC       | 1     | 256      | --       | Lightweight reverse proxy       |
-| Recipe Site LXC   | 1     | 2048     | --       | Go binary + SQLite (2GB for Go compilation) |
-| Plex LXC          | 2     | 2048     | --       | iGPU passthrough for Quick Sync |
-| Jellyfin LXC      | 2     | 2048     | --       | iGPU passthrough for VAAPI      |
-| Monitoring LXC    | 2     | 2048     | --       | Prometheus, Grafana, exporters  |
-| OpenClaw LXC      | 2     | 2048     | --       | AI agent gateway + CLI          |
-| Authentik LXC     | 2     | 2048     | --       | Identity provider (Postgres + Redis + server + worker)|
-| WireGuard LXC     | 1     | 256      | --       | Kernel WireGuard, privileged LXC|
-| SDR Scanner LXC   | 2     | 2048     | --       | Trunk Recorder + rdio-scanner, privileged (USB) |
-| Kanboard LXC      | 1     | 512      | --       | PHP + SQLite (lightweight)      |
-| Mailserver LXC    | 2     | 3072     | --       | Mailcow stack (Postfix, Dovecot, Rspamd, MariaDB) |
-| ARR Stack LXC     | 2     | 4096     | --       | 7 Docker containers             |
-| Ollama LXC        | 4     | 8192     | --       | Local LLM inference, iGPU passthrough (thinkcentre1) |
+Verified from live Proxmox cluster resources (2026-12-13):
 
-### Disk
-
-| Service           | Size   | Storage     | Format    | Notes                       |
-|-------------------|--------|-------------|-----------|-----------------------------|
-| TrueNAS (OS)      | 16 GB  | local-lvm   | raw       | OS only                     |
-| TrueNAS (data)    | varies | passthrough | ZFS       | Physical disks for pool     |
-| Home Assistant    | 32 GB  | local-lvm   | qcow2     | HAOS + addons + database    |
-| K8s CP            | 50 GB  | ceph-pool   | raw       | etcd + system               |
-| K8s Workers       | 100 GB | ceph-pool   | raw       | Container images + volumes  |
-| Traefik LXC       | 4 GB   | local-lvm   | --        | Binary + certs + configs    |
-| Recipe Site LXC   | 8 GB   | local-lvm   | --        | Go toolchain + app + SQLite DB |
-| Plex LXC          | 8 GB   | local-lvm   | --        | Plex binary + DB (media on NAS) |
-| Jellyfin LXC      | 8 GB   | local-lvm   | --        | Jellyfin binary + DB (media on NAS) |
-| Monitoring LXC    | 20 GB  | local-lvm   | --        | Prometheus TSDB (30-day retention)  |
-| OpenClaw LXC      | 20 GB  | local-lvm   | --        | Source build + Docker images + workspace |
-| Authentik LXC     | 8 GB   | local-lvm   | --        | Docker + Postgres data + media + certs   |
-| WireGuard LXC     | 2 GB   | local-lvm   | --        | WireGuard tools + configs                |
-| SDR Scanner LXC   | 20 GB  | local-lvm   | --        | Docker + recordings + Trunk Recorder |
-| Kanboard LXC      | 5 GB   | local-lvm   | --        | Docker + SQLite DB + attachments |
-| Mailserver LXC    | 20 GB  | local-lvm   | --        | Docker + Mailcow + mailbox storage |
-| ARR Stack LXC     | 20 GB  | local-lvm   | --        | Docker + configs (media on NAS) |
-| Ollama LXC        | 40 GB  | local-lvm   | --        | Ollama binary + model storage (llama3 ~5GB) |
+| Service | VMID | Node | Cores | RAM | Disk | Storage | Notes |
+|---------|------|------|-------|-----|------|---------|-------|
+| TrueNAS (VM) | 300 | tower1 | 4 | 16 GiB | 16 GB OS + passthrough | local-lvm + ZFS | ZFS ARC + NFSv4.2 |
+| Home Assistant (VM) | 301 | pve1 | 2 | 2 GiB | 32 GB | local-lvm | HAOS, no guest agent |
+| Talos CP 0 (VM) | 400 | tower1 | 4 | 4 GiB | 50 GB | vmdata | Single K8s control plane |
+| Talos Worker 0 (VM) | 410 | pve2 | 4 | 8 GiB | 32 GB | local-lvm | Uses ~1–2 GiB typical |
+| Talos Worker 1 (VM) | 411 | pve3 | 4 | 8 GiB | 32 GB | local-lvm | Uses ~1–2 GiB typical |
+| Traefik | 200 | pve1 | 1 | 256 MiB | 4 GB | local-lvm | Traefik v3.8.2 |
+| ARR Stack | 202 | pve2 | 2 | 4 GiB | 20 GB | local-lvm | 12 Docker containers + Gluetun |
+| Plex | 203 | tower1 | 2 | 2 GiB | 32 GB | local-lvm | iGPU passthrough |
+| Monitoring | 205 | tower1 | 2 | 2 GiB | 50 GB | vmdata | Prometheus/Grafana/AM/Host Board |
+| Authentik | 207 | pve1 | 1 | 2 GiB | 8 GB | local-lvm | Postgres 16 + server + worker |
+| WireGuard | 208 | pve1 | 1 | 256 MiB | 4 GB | local-lvm | `wg0` + `wg1` |
+| Kanboard | 211 | pve1 | 1 | 512 MiB | 8 GB | local-lvm | Docker + SQLite |
+| Mailserver | 212 | pve3 | 2 | 3 GiB | 20 GB | local-lvm | Mailcow stack |
+| PXE | 213 | pve2 | 1 | 512 MiB | 8 GB | local-lvm | dnsmasq + TFTP + nginx |
+| Photos | 218 | pve1 | 2 | 2 GiB | 32 GB | local-lvm | Graduation photos app |
+| DNS (dnsmasq) | 221 | pve1 | 1 | 256 MiB | 4 GB | local-lvm | Split-horizon DNS |
+| Step-CA | 222 | pve1 | 1 | 256 MiB | 4 GB | local-lvm | Internal SSH CA |
+| PBS | 223 | pve3 | 2 | 2 GiB | 8 GB + backup disk | local-lvm | PBS 3.4.9-2 (`pbs-tc3`) |
+| Hermes | 224 | pve1 | 2 | 2 GiB | 15 GB | local-lvm | Hermes AI agent |
+| Vaultwarden | 226 | pve1 | 1 | 512 MiB | 4 GB | local-lvm | Vaultwarden 1.37.5 (TLS `:443`) |
+| Static Sites | 228 | pve1 | 1 | 512 MiB | 8 GB | local-lvm | 7 static nginx sites |
+| draw.io | 229 | tower1 | 1 | 512 MiB | 8 GB | vmdata | draw.io 32.8.3 |
+| Immich | 230 | tower1 | 4 | 6 GiB | 24 GB | vmdata | Photo/video library + ML |
+| wger | 231 | pve1 | 2 | 2 GiB | 18 GB | local-lvm | Workout tracker |
+| Mealie | 232 | pve1 | 1 | 1 GiB | 10 GB | local-lvm | Recipe manager |
+| Yarnl | 233 | pve1 | 1 | 1 GiB | 10 GB | local-lvm | Crochet tracker |
+| Waaagh | 234 | tower1 | 1 | 1 GiB | 12 GB | vmdata | Moved from pve1 2026-12-12 |
+| NetBox | 235 | tower1 | 2 | 2 GiB | 20 GB | vmdata | Moved from pve1 2026-12-12 |
 
 ### Standalone Devices (not Proxmox-managed)
 
-| Device            | Cores | RAM (MB) | Disk   | Notes                              |
-|-------------------|-------|----------|--------|------------------------------------|
-| Piboard (Pi 3B)   | 4     | 1024     | 32 GB  | Waveshare 5" HDMI, Chromium kiosk  |
-| Klipper Ender 5 Pro (Pi 3B) | 4 | 1024 | 16 GB | MainsailOS, USB to printer MCU  |
-| Klipper Ender 3 (Pi 3B) | 4 | 1024 | 16 GB | MainsailOS, USB to printer MCU    |
-| Lenovo Legion Go  | --    | --       | --     | CachyOS; .173 (primary dev machine) |
-| Ubuntu Laptop     | --    | --       | --     | Ubuntu 24.04; .137                  |
-| UniHiker K10      | 1     | 512      | 8 GB   | House assistant (VAD + STT proxy → Ollama .42 → Claude API) |
+| Device | IP | Notes |
+|--------|-----|-------|
+| Elegoo Centauri Carbon 2 | `.54` | 3D printer (`cc2.woodhead.tech`) |
+| Piboard (Pi 3B) | `.131` | Waveshare 5" HDMI Prometheus kiosk |
+| Klipper Ender 5 Pro (Pi 3B) | `.136` | MainsailOS (currently offline) |
+| Klipper Ender 3 (Pi 3B) | `.138` | MainsailOS (currently offline) |
+| Lenovo Legion Go | `.154` (wired) / `.152` (WiFi) | CachyOS/KDE primary dev workstation |
+| Ubuntu Laptop | `.137` | Ubuntu workstation |
 
-### Total resource budget (all services running)
+### Node Capacity & Memory Pressure
 
-| Resource | Total       | Notes                                      |
-|----------|-------------|--------------------------------------------|
-| CPU      | ~31 cores   | Shared across Proxmox nodes                |
-| RAM      | ~42.75 GB   | TrueNAS benefits from more (ZFS ARC)       |
-| local-lvm| ~171 GB     | OS disks for VMs + all LXCs                |
-| ceph-pool| ~250 GB raw | K8s VMs (3x replication = ~750 GB physical) |
-
-### Resource Balancing
-
-Each Proxmox node has 4 physical cores and 7.6 GB RAM (i5-7500T, no hyperthreading).
-All nodes are overcommitted -- this works because most services idle, but concurrent
-spikes cause swapping. Proxmox resource balancing mitigates this.
-
-**Memory ballooning (VMs only):** The balloon driver lets Proxmox reclaim unused
-RAM dynamically. Each VM has a ceiling (max RAM) and a floor (minimum guaranteed).
-The hypervisor adjusts between them based on host memory pressure. LXC containers
-don't support ballooning -- their memory is hard-limited by cgroups.
-
-| VM | Ceiling | Floor (balloon) | Shares | Rationale |
-|----|---------|-----------------|--------|-----------|
-| TrueNAS | 8192 MB | 4096 MB | 1500 | ZFS ARC is greedy but elastic |
-| K8s CP | 4096 MB | 2048 MB | 1200 | etcd + apiserver steady state ~1.5GB |
-| K8s Workers | 8192 MB | 4096 MB | 1000 | Pod workloads vary |
-| Home Assistant | 2048 MB | 1024 MB | 800 | Mostly idle automations |
-
-> **Note:** The Shares column reflects target priority weights. Proxmox `shares`
-> maps to the `ivshmem` parameter which requires `root@pam` authentication -- it
-> cannot be set via Terraform with API token auth. Set manually if desired:
-> `qm set <vmid> -shares <value>`
-
-**CPU units (VMs + LXCs):** CFS scheduler weight for CPU time distribution under
-contention. Higher weight = more CPU time when cores are contested. Idle services
-consume no CPU regardless of weight.
-
-| Service | Type | Units | Tier |
-|---------|------|-------|------|
-| Traefik | LXC | 2048 | Critical |
-| TrueNAS | VM | 1500 | High |
-| K8s CP | VM | 1200 | High |
-| Authentik | LXC | 1200 | High |
-| K8s Workers | VM | 1024 | Normal |
-| ARR, Plex, Jellyfin | LXC | 1024 | Normal |
-| Monitoring, OpenClaw | LXC | 800 | Low |
-| Home Assistant | VM | 800 | Low |
-| Recipe Site, WireGuard | LXC | 512 | Minimal |
-
-**Per-node overcommit ratios:**
-
-| Node | Allocated Cores | Allocated RAM | Physical | Overcommit |
-|------|----------------|---------------|----------|------------|
-| thinkcentre1 | 12 | ~16 GB | 4c / 7.6G | 3x CPU, 2.1x RAM |
-| thinkcentre2 | 10 | ~16 GB | 4c / 7.6G | 2.5x CPU, 2.1x RAM |
-| thinkcentre3 | 8 | ~12 GB | 4c / 7.6G | 2x CPU, 1.6x RAM |
+- **ThinkCentres (`pve1`–`pve3`):** 4 physical cores, **7.8 GB RAM** each — all three swap under normal load (~3–4 GB swap) while running Ceph OSDs + guests. Do not run `swapoff`.
+- **`tower1`:** **32 GB RAM**, no Ceph OSD — primary headroom node for memory-heavy workloads, but its `local-lvm` thin pool is only 83 GB, so new/migrated guests placed on `tower1` should use shared Ceph `vmdata` root disks.
+- **CPU units (VMs + LXCs):** CFS scheduler weights prioritize `traefik` (2048), `truenas` (1500), `talos-cp-0` and `authentik` (1200) over lower-priority apps.
 
 ---
 
@@ -616,25 +475,34 @@ consume no CPU regardless of weight.
 
 | Resource                                          | File                        | Type | ID  |
 |---------------------------------------------------|-----------------------------|------|-----|
-| `proxmox_virtual_environment_container.traefik`   | lxc-traefik.tf              | LXC  | 200 |
-| `proxmox_virtual_environment_container.recipe_site`| lxc-recipe-site.tf         | LXC  | 201 |
-| `proxmox_virtual_environment_container.arr`       | lxc-arr.tf                  | LXC  | 202 |
-| `proxmox_virtual_environment_container.plex`      | lxc-plex.tf                 | LXC  | 203 |
-| `proxmox_virtual_environment_container.jellyfin`  | lxc-jellyfin.tf             | LXC  | 204 |
-| `proxmox_virtual_environment_container.monitoring`| lxc-monitoring.tf           | LXC  | 205 |
-| `proxmox_virtual_environment_container.openclaw`  | lxc-openclaw.tf             | LXC  | 206 |
-| `proxmox_virtual_environment_container.authelia`  | lxc-authelia.tf (authentik stack) | LXC  | 207 |
-| `proxmox_virtual_environment_container.wireguard` | lxc-wireguard.tf            | LXC  | 208 |
-| `proxmox_virtual_environment_container.sdr`       | lxc-sdr.tf                  | LXC  | 210 |
-| `proxmox_virtual_environment_container.kanboard`  | lxc-kanboard.tf             | LXC  | 211 |
-| `proxmox_virtual_environment_container.mailserver` | lxc-mailserver.tf          | LXC  | 212 |
-| `proxmox_virtual_environment_container.ollama`    | lxc-ollama.tf               | LXC  | 217 |
-| `proxmox_virtual_environment_file.lxc_ssh_fix`    | lxc-ssh-hook.tf             | File | --  |
-| `proxmox_virtual_environment_vm.truenas`          | vm-truenas.tf               | VM   | 300 |
-| `proxmox_virtual_environment_vm.homeassistant`    | vm-homeassistant.tf         | VM   | 301 |
-| `proxmox_virtual_environment_download_file.haos_image` | vm-homeassistant.tf    | File | --  |
-| `proxmox_virtual_environment_vm.controlplane[*]`  | control-plane.tf           | VM   | 400+|
-| `proxmox_virtual_environment_vm.worker[*]`        | workers.tf                 | VM   | 410+|
+| `proxmox_virtual_environment_container.traefik`      | `lxc-traefik.tf`        | LXC  | 200 |
+| `proxmox_virtual_environment_container.arr`          | `lxc-arr.tf`            | LXC  | 202 |
+| `proxmox_virtual_environment_container.plex`         | `lxc-plex.tf`           | LXC  | 203 |
+| `proxmox_virtual_environment_container.monitoring`   | `lxc-monitoring.tf`     | LXC  | 205 |
+| `proxmox_virtual_environment_container.authelia`     | `lxc-authelia.tf` (Authentik) | LXC | 207 |
+| `proxmox_virtual_environment_container.wireguard`    | `lxc-wireguard.tf`      | LXC  | 208 |
+| `proxmox_virtual_environment_container.kanboard`     | `lxc-kanboard.tf`       | LXC  | 211 |
+| `proxmox_virtual_environment_container.mailserver`   | `lxc-mailserver.tf`     | LXC  | 212 |
+| `proxmox_virtual_environment_container.pxe`          | `lxc-pxe.tf`            | LXC  | 213 |
+| `proxmox_virtual_environment_container.pwnagotchi`   | `lxc-pwnagotchi.tf`     | LXC  | 216 |
+| `proxmox_virtual_environment_container.photos`       | `lxc-photos.tf`         | LXC  | 218 |
+| `proxmox_virtual_environment_container.dns`          | `lxc-dns.tf`            | LXC  | 221 |
+| `proxmox_virtual_environment_container.step_ca`      | `lxc-step-ca.tf`        | LXC  | 222 |
+| `proxmox_virtual_environment_container.hermes`       | `lxc-hermes.tf`         | LXC  | 224 |
+| `proxmox_virtual_environment_container.omada`        | `lxc-omada.tf` (decommissioned) | LXC | 225 |
+| `proxmox_virtual_environment_container.vaultwarden`  | `lxc-vaultwarden.tf`    | LXC  | 226 |
+| `proxmox_virtual_environment_container.static_sites` | `lxc-static-sites.tf`   | LXC  | 228 |
+| `proxmox_virtual_environment_container.drawio`       | `lxc-drawio.tf`         | LXC  | 229 |
+| `proxmox_virtual_environment_container.immich`       | `lxc-immich.tf`         | LXC  | 230 |
+| `proxmox_virtual_environment_container.waaagh`       | `lxc-waaagh.tf`         | LXC  | 234 |
+| `proxmox_virtual_environment_container.netbox`       | `lxc-netbox.tf`         | LXC  | 235 |
+| `proxmox_virtual_environment_file.lxc_ssh_fix`       | `lxc-ssh-hook.tf`       | File | --  |
+| `proxmox_virtual_environment_vm.truenas`             | `vm-truenas.tf`         | VM   | 300 |
+| `proxmox_virtual_environment_vm.homeassistant`       | `vm-homeassistant.tf`   | VM   | 301 |
+| `proxmox_virtual_environment_vm.controlplane[*]`     | `control-plane.tf`      | VM   | 400 |
+| `proxmox_virtual_environment_vm.worker[*]`           | `workers.tf`            | VM   | 410–411 |
+
+*(Disabled/retained: `lxc-libby-alert.tf.disabled` [209]. Note: `waaagh` 234 and `netbox` 235 were live-migrated to `tower1` on 2026-12-12; do not run bare `make apply-lxc` or `terraform import` before adding `lifecycle { ignore_changes }` — see `docs/runbooks/rebalance-2026-12-12.md`.)*
 
 **Provider:** [bpg/proxmox](https://registry.terraform.io/providers/bpg/proxmox-virtual-environment) ~0.66.0
 
@@ -645,7 +513,7 @@ consume no CPU regardless of weight.
 - `vm-homeassistant-variables.tf` -- HAOS image URL, sizing
 
 **Terraform state notes:**
-- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, sdr, zigbee2mqtt, claude_os, ollama, lxc_ssh_fix.
+- Terraform state (`terraform.tfstate`) is gitignored. In state: traefik, recipe_site, authelia, wireguard, sdr, zigbee2mqtt, claude_os, pwnagotchi, ollama, lxc_ssh_fix.
 - Not in state (VM disk import hangs): truenas (300), homeassistant (301), controlplane (400), K8s workers (410–412). Use `-target` for LXC-only applies.
 - Not in state (deployed manually or pre-terraform): arr (202), plex (203), jellyfin (204), monitoring (205), openclaw (206), kanboard (211), mailserver (212), pxe (213).
 
@@ -656,56 +524,9 @@ The `lxc-ssh-hook.tf` snippet uploads to Proxmox as a file resource. Wiring it a
 
 ## Traefik Routing Table
 
-All routes terminate TLS at Traefik and proxy plaintext HTTP to backends.
-Certificates are wildcard (`*.woodhead.tech`) via Let's Encrypt DNS-01.
+See [DOMAIN-MAP.md](DOMAIN-MAP.md) and [INFRA_MAP.md](INFRA_MAP.md) for the complete, authoritative table of all 50+ active `*.woodhead.tech` routes generated from `ansible/files/traefik/dynamic/*.yml`.
 
-| Subdomain              | Backend              | Port  | Config File           | Status    |
-|------------------------|----------------------|-------|-----------------------|-----------|
-| recipes.woodhead.tech  | 192.168.86.21        | 80    | recipe-site.yml       | Active    |
-| prowlarr.woodhead.tech | 192.168.86.22        | 9696  | arr-stack.yml         | Active (Authentik SSO) |
-| sonarr.woodhead.tech   | 192.168.86.22        | 8989  | arr-stack.yml         | Active (Authentik SSO) |
-| radarr.woodhead.tech   | 192.168.86.22        | 7878  | arr-stack.yml         | Active (Authentik SSO) |
-| bazarr.woodhead.tech   | 192.168.86.22        | 6767  | arr-stack.yml         | Active (Authentik SSO) |
-| requests.woodhead.tech | 192.168.86.22        | 5055  | arr-stack.yml         | Active (Authentik SSO) |
-| sabnzbd.woodhead.tech  | 192.168.86.22        | 8080  | arr-stack.yml         | Active (Authentik SSO) |
-| whisparr.woodhead.tech | 192.168.86.22        | 6969  | arr-stack.yml         | Active (Authentik SSO) |
-| qbittorrent.woodhead.tech | 192.168.86.22     | 8090  | arr-stack.yml         | Active (Authentik SSO) |
-| flaresolverr.woodhead.tech | 192.168.86.22    | 8191  | arr-stack.yml         | Active (Authentik SSO) |
-| lazylibrarian.woodhead.tech | 192.168.86.22   | 5299  | arr-stack.yml         | Active (Authentik SSO) |
-| books.woodhead.tech    | 192.168.86.22        | 8083  | arr-stack.yml         | Active (SSO; /opds uses Calibre-Web login) |
-| plex.woodhead.tech     | 192.168.86.23        | 32400 | media-stack.yml       | Active    |
-| jellyfin.woodhead.tech | 192.168.86.24        | 8096  | media-stack.yml       | Active    |
-| nas.woodhead.tech      | 192.168.86.40        | 443   | media-stack.yml       | Active (Authentik SSO) |
-| home.woodhead.tech     | 192.168.86.41        | 8123  | homeassistant.yml     | Active    |
-| grafana.woodhead.tech  | 192.168.86.25        | 3000  | monitoring.yml        | Active    |
-| prometheus.woodhead.tech| 192.168.86.25       | 9090  | monitoring.yml        | Active (Authentik SSO) |
-| alertmanager.woodhead.tech| 192.168.86.25     | 9093  | monitoring.yml        | Active (Authentik SSO) |
-| claw.woodhead.tech     | 192.168.86.26        | 18789 | openclaw.yml          | Active    |
-| alert.woodhead.tech    | --                   | --    | disabled/libby-alert.yml | Decommissioned 2026-12-10 |
-| auth.woodhead.tech     | 192.168.86.28        | 9000  | authentik.yml         | Active    |
-| ender5.woodhead.tech   | 192.168.86.136       | 80    | klipper.yml           | Active    |
-| ender3.woodhead.tech   | 192.168.86.138       | 80    | klipper.yml           | Active    |
-| scanner.woodhead.tech  | 192.168.86.32        | 3000  | sdr.yml               | Active (Authentik SSO) |
-| tasks.woodhead.tech    | 192.168.86.33        | 8000  | kanboard.yml          | Active    |
-| mail.woodhead.tech     | 192.168.86.34        | 8080  | mailserver.yml        | Active    |
-| docs.woodhead.tech     | 192.168.86.25        | 3080  | docs-site.yml         | Active (Authentik SSO) |
-| resume.woodhead.tech   | 192.168.86.25        | 3081  | resume-site.yml       | Active (Authentik SSO) |
-| consulting.woodhead.tech | 192.168.86.25      | 8085  | consulting-site.yml   | Active    |
-| proxmox.woodhead.tech  | 192.168.86.29        | 8006  | proxmox.yml           | Active (Authentik SSO) |
-| traefik.woodhead.tech  | localhost (dashboard) | --    | dashboard.yml         | Active (Authentik SSO) |
-| step-ca.woodhead.tech  | 192.168.86.36        | 9000  | step-ca.yml           | Active (HTTPS passthrough, no SSO) |
-| ollama.woodhead.tech   | 192.168.86.42        | 11434 | ollama.yml            | Active (Authentik SSO) |
-| claude-os.woodhead.tech| 192.168.86.37        | 5173  | claude-os.yml         | Active    |
-| claude-os-api.woodhead.tech | 192.168.86.37   | 8051  | claude-os.yml         | Active    |
-| unifi.woodhead.tech    | 192.168.86.43        | 8443  | unifi.yml             | Active (Authentik SSO) |
-| lab.woodhead.tech      | 192.168.86.25        | 8083  | landing-site.yml      | Active    |
-| homelab.woodhead.tech  | 192.168.86.25        | 8084  | homelab-site.yml      | Active    |
-| v2mom.woodhead.tech    | 192.168.86.25        | 8087  | v2mom.yml             | Active (Authentik SSO) |
-| skypups.woodhead.tech  | 192.168.86.25        | 8085  | skypups.yml           | Active (Authentik SSO, demo) |
-| *.woodhead.tech        | K8s VIP (192.168.86.100) | 80 | k8s-ingress.yml      | Commented |
-
-Routes are in `ansible/files/traefik/dynamic/`. Uncomment as you deploy each service.
-Traefik watches the directory and hot-reloads -- no restart needed.
+All routes terminate wildcard TLS (`*.woodhead.tech`) via Cloudflare DNS-01 on Traefik v3.8.2 (`192.168.86.20`). Protected services use `authentik@file` forwardAuth (`192.168.86.28:9000`, `maxResponseBodySize: 1 MiB`); Proxmox also uses native Authentik OpenID Connect (default realm `authentik`); internal-only routes (`step-ca`, `pwnagotchi`) use `lan-only@file`. Traefik watches `/etc/traefik/dynamic/` and hot-reloads without restarting.
 
 ---
 
@@ -728,7 +549,7 @@ They communicate via Docker's internal DNS (container names).
 |            Bazarr connects to Sonarr/Radarr for subtitles                 |
 |                                                                           |
 |  +-----------+   +-------------+                                          |
-|  | Overseerr |   | FlareSolverr|  Cloudflare bypass proxy                 |
+|  | Seerr     |   | FlareSolverr|  Cloudflare bypass proxy                 |
 |  | :5055     |   | :8191       |  Used by Prowlarr for CF-protected        |
 |  | request   |   |             |  indexers (e.g., XXXClub)                |
 |  | portal    |   +-------------+                                          |
@@ -767,7 +588,7 @@ They communicate via Docker's internal DNS (container names).
 3. Sonarr -- Connect to Prowlarr + SABnzbd, add TV libraries
 4. Radarr -- Connect to Prowlarr + SABnzbd, add movie libraries
 5. Bazarr -- Connect to Sonarr + Radarr for subtitle downloads
-6. Overseerr -- Connect to Sonarr + Radarr for user requests
+6. Seerr -- Connect to Sonarr + Radarr for user requests (replaced Overseerr; v3.5.2)
 7. Whisparr -- Connect to Prowlarr (fullSync), SABnzbd + qBittorrent; root folder `/media/adult`
 8. Gluetun -- Configure VPN provider credentials (PrivadoVPN WireGuard)
 
@@ -782,30 +603,28 @@ all management is through `talosctl` and `kubectl`.
 +-- Kubernetes Cluster (talos-proxmox) ---+
 |                                          |
 |  API VIP: 192.168.86.100:6443            |
+|  Talos v1.12.12 | Kubernetes v1.35.12    |
+|  (upgraded 2026-12-12)                   |
 |                                          |
 |  +-- Control Plane (192.168.86.101) --+ |
-|  |   Talos Linux v1.9.0               | |
-|  |   etcd, kube-apiserver              | |
-|  |   kube-scheduler, kube-controller   | |
-|  |   2 cores, 4GB RAM, 50GB (Ceph)    | |
+|  |   VM 400 on tower1 (single CP)     | |
+|  |   etcd, kube-apiserver             | |
+|  |   kube-scheduler, kube-controller  | |
+|  |   4 cores, 4GB RAM, 50GB (vmdata)  | |
 |  +------------------------------------+ |
 |                                          |
 |  +-- Worker 0 (192.168.86.111) -------+ |
-|  |   Talos Linux v1.9.0               | |
-|  |   kubelet, kube-proxy (tower1)     | |
-|  |   4 cores, 8GB RAM, 100GB (Ceph)   | |
+|  |   VM 410 on pve2 (thinkcentre2)    | |
+|  |   4 cores, 8GB RAM, 32GB           | |
 |  +------------------------------------+ |
 |                                          |
 |  +-- Worker 1 (192.168.86.112) -------+ |
-|  |   (same as Worker 0, pve3)         | |
-|  +------------------------------------+ |
-|                                          |
-|  +-- Worker 2 (192.168.86.113) -------+ |
-|  |   (same as Worker 0, zotac)        | |
+|  |   VM 411 on pve3 (thinkcentre3)    | |
+|  |   4 cores, 8GB RAM, 32GB           | |
 |  +------------------------------------+ |
 |                                          |
 |  Namespaces: ingress-system, apps,       |
-|              monitoring, metallb-system   |
+|              monitoring, metallb-system  |
 |                                          |
 |  MetalLB: L2 mode                        |
 |  IP Pool: 192.168.86.150 - 192.168.86.199|
@@ -813,7 +632,8 @@ all management is through `talosctl` and `kubectl`.
 +------------------------------------------+
 ```
 
-**Scaling:** Update `terraform.tfvars` (counts + IPs), then `make apply && make bootstrap`.
+*(Worker 2 `.113` on `zotac` was decommissioned 2026-06-10.)*
+Upgrade procedure: `docs/runbooks/talos-k8s-upgrade.md`. Configs backed up in Vaultwarden (`make certs-push` / `make certs-pull`).
 
 ---
 
@@ -877,7 +697,7 @@ Codename "Project Popeye" (named after the house).
 | 30 | 192.168.30.0/24 | IoT (ESP32, 3D printers, Zigbee, smart devices) | "Popeye-IoT" |
 | 40 | 192.168.40.0/24 | Guest WiFi | "Popeye-Guest" |
 | 50 | 192.168.50.0/24 | DMZ (Traefik, Mailcow, WireGuard) | -- (wired) |
-| 99 | 192.168.99.0/24 | Lab (offensive tools) | -- (wired) |
+| 99 | 192.168.99.0/24 | Lab (pwnagotchi, offensive tools) | -- (wired) |
 
 ### Dell X1026 Port Map (Target)
 
@@ -893,7 +713,7 @@ Codename "Project Popeye" (named after the house).
 | 11-12 | Access | -- | 20 | TrueNAS, Raspberry Pis |
 | 13-14 | Access | -- | 10 | Wired workstations |
 | 15 | Access | -- | 30 | Wired IoT |
-| 16 | Access | -- | 99 | Lab |
+| 16 | Access | -- | 99 | Pwnagotchi/Lab |
 | 17-22 | Access | -- | 20 | Future servers / expansion |
 | 23 | Access | -- | 1 | Management access (laptop) |
 | 24 | Trunk | all | 1 | Mirror/debug uplink |
@@ -965,40 +785,35 @@ Configured via Google Home app. Will be replaced by OPNsense NAT rules in Phase 
 
 ## Backup Strategy
 
-| What                | Where                        | Method                          | Frequency  |
-|---------------------|------------------------------|---------------------------------|------------|
-| Proxmox VMs         | TrueNAS /pool/backups        | Proxmox backup job -> NFS       | Weekly     |
-| Home Assistant      | TrueNAS /pool/backups/ha     | Built-in snapshots -> NFS       | Daily      |
-| ARR stack configs   | TrueNAS /pool/backups        | Backup /opt/arr/ directory      | Weekly     |
-| Traefik certs       | Included in LXC backup       | acme.json auto-renews if lost   | --         |
-| K8s state           | etcd (on control plane disk)  | Velero (future)                | --         |
-| TrueNAS config      | TrueNAS self                 | Config export (JSON)            | After changes |
-| Recipe site DB      | Included in LXC backup       | SQLite file in /opt/            | Weekly     |
+| What                | Where                              | Method                                 | Frequency  |
+|---------------------|------------------------------------|----------------------------------------|------------|
+| All Proxmox VMs/LXCs| PBS `pbs-tc3` (CT 223 on `pve3`)   | 5 staggered `vzdump` jobs (02:00–05:30)| Nightly    |
+| Home Assistant      | HA internal + PBS `vm/301`         | HA snapshots + Proxmox backup          | Daily      |
+| Pre-upgrade DB dumps| `/root/patch-backups/` (mode 600)  | `pg_dump` / tarball with stack stopped | Pre-upgrade|
+| K8s / Talos configs | Vaultwarden (`make certs-push`)    | Bitwarden CLI (`scripts/certs-vault.sh`)| After K8s changes |
+| K8s etcd snapshots  | Local admin machine (outside git)  | `talosctl etcd snapshot`               | Pre-upgrade|
+| TrueNAS config      | TrueNAS boot environments          | Auto boot env on update + JSON export  | Pre-upgrade|
 
-**Offsite (recommended future):** Replicate TrueNAS backups to cloud storage
-or rotate USB drives.
+**Offsite backups:** Planned (`~/PROJECT_PLANS/backup-offsite/offsite-backup-plan.md`).
 
 ---
 
 ## Service Group Management
 
-Services are organized into logical groups that can be started and stopped as a unit. Node location is discovered at runtime via the Proxmox cluster API — no node is hardcoded.
+Services are organized into logical groups in `ansible/vars/service_groups.yml`. Node location is discovered at runtime via the Proxmox cluster API — no node is hardcoded.
 
-| Group | VMIDs | RAM | Always On | Notes |
-|-------|-------|-----|-----------|-------|
-| `core` | 200 (traefik), 208 (wireguard) | ~512MB | Yes | Stop refused |
-| `storage` | 300 (truenas) | ~16GB | Yes | Stop refused; required by `media` |
-| `security` | 207 (authentik) | ~2GB | No | Required by `media`, `apps` |
-| `home` | 301 (homeassistant), 214 (zigbee2mqtt) | ~2.7GB | No | |
-| `media` | 202 (arr-stack), 203 (plex), 204 (jellyfin) | ~8GB | No | Depends on `core`, `storage` |
-| `observability` | 205 (monitoring) | ~4GB | No | Includes healer auto-remediation service |
-| `apps` | 201 (recipe-site), 211 (kanboard), 215 (claude-os), 224 (hermes), 225 (tv-kiosk) | ~18GB | No | |
-| `infra` | 212 (mailserver), 213 (pxe) | ~3.5GB | No | |
-| `sdr` | 210 (sdr) | ~2GB | No | RTL-SDR USB passthrough |
-| `special` | 227 (ragnar) | ~1GB | No | Hardware-bound; excluded from bulk ops |
-| `k8s` | 400 (talos-cp-0), 410 (worker-0), 411 (worker-1), 412 (worker-2) | ~28GB | No | Drain workers before stop |
-
-**Max potential savings:** ~42GB RAM when all non-`core`, non-`storage` groups are stopped.
+| Group | Members (VMID) | Always On | Notes |
+|-------|----------------|-----------|-------|
+| `core` | `traefik` (200), `wireguard` (208) | Yes | Stop refused |
+| `storage` | `truenas` (300) | Yes | Stop refused; required by `media` |
+| `security` | `authentik` (207) | Yes | Stop refused; required by `media`, `apps` |
+| `home` | `homeassistant` (301) | No | |
+| `media` | `arr-stack` (202), `plex` (203) | No | Depends on `core`, `storage` |
+| `observability` | `monitoring` (205) | No | Prometheus, Grafana, Alertmanager, Host Board, watchdog |
+| `apps` | `kanboard` (211), `photos` (218), `hermes` (224), `static-sites` (228), `drawio` (229), `immich` (230), `wger` (231), `mealie` (232), `yarnl` (233), `waaagh` (234) | No | |
+| `infra` | `mailserver` (212), `pxe` (213), `dns` (221), `step-ca` (222), `pbs` (223), `vaultwarden` (226), `netbox` (235) | No | (`omada` 225 listed in YAML, decommissioned) |
+| `special` | `sdr-scanner` (210, disabled), `pwnagotchi` (216, stopped) | No | Hardware-bound; excluded from bulk ops |
+| `k8s` | `talos-cp-0` (400), `talos-worker-0` (410), `talos-worker-1` (411) | No | Drain workers before stop |
 
 ### Usage
 
@@ -1010,7 +825,7 @@ make group-stop GROUP=<name>        # Stop a group
 
 ### Safety Rules
 
-- **`always_on`** (`core`, `storage`) — stop is refused unconditionally
+- **`always_on`** (`core`, `storage`, `security`) — stop is refused unconditionally
 - **Dependency blocking** — stop is blocked if a dependent group is running (e.g., `make group-stop GROUP=storage` fails while `media` is running); operator must stop dependents first, no cascading
 - **Dependency warnings** — start emits a warning (non-blocking) if `depends_on` groups have stopped members
 - **`hardware_bound`** (`special`) — excluded from bulk ops; manage individual members via `pct`/`qm` on the host node directly
@@ -1031,65 +846,47 @@ Node discovery queries `pvesh get /cluster/resources --type vm` on `pve1`. The `
 
 ## Operations Notes
 
-### NAS Migration (in progress — 2026)
+### Ceph Cluster (3-OSD SSD Squid 19.2.7)
 
-TrueNAS VM 300 at `192.168.86.40` is being migrated from a Ceph RBD-backed VM to
-dedicated hardware. New machine: AM4 Ryzen 7 5700 build (arrived 2026-05-22).
+The 4-node cluster runs Ceph Squid 19.2.7 with 3 SSD OSDs (one per ThinkCentre; `tower1` has no OSD):
+- `osd.0`: `pve1` (thinkcentre1) — Samsung 860 QVO 1 TB (per-OSD override `bluestore_slow_ops_warn_threshold 600`; slow commits correlate with `pve1` memory pressure, not disk health)
+- `osd.1`: `pve3` (thinkcentre3) — 477 GiB SSD
+- `osd.2`: `pve2` (thinkcentre2) — 477 GiB SSD
+- Pool `vmdata`: `size=3 min_size=2`, CRUSH failure domain `host`, ~589 GiB available. Cephx keys migrated to `aes256k`-only (2026-11-24).
 
-**Current state:** TrueNAS still running as VM on tower1 (VMID 300, `.40`). During
-hardware transit the NAS was temporarily reachable at `.149`; final IP stays `.40`
-so no config changes are needed on consumers (arr-stack, Plex, Jellyfin, Proxmox backups).
+### Memory Pressure & Rebalance (2026-12-12)
 
-**Post-migration cleanup:** Remove `osd.0` (Samsung 860 QVO SSD, thinkcentre1 — first to
-go) and `osd.5` (Seagate ST2000DM008 SMR HDD, tower1) from Ceph cluster once NAS
-data is on dedicated hardware and Ceph-backed TrueNAS disk is freed.
+Each ThinkCentre has 7.8 GB physical RAM while `tower1` has 32 GB. On 2026-12-12, `waaagh` (CT 234) and `netbox` (CT 235) were migrated from `pve1` to `tower1` over shared Ceph `vmdata` to relieve `pve1` memory pressure (see `docs/runbooks/rebalance-2026-12-12.md`).
 
-### Ceph Phase 0 Stabilization
+### TrueNAS & NFS Reliability (2026-12-13)
 
-The Ceph cluster has known instability due to SMR HDDs (osd.3, osd.5) and a QLC SSD
-(osd.0). Phase 0 measures are in place to bridge to the NAS migration:
+TrueNAS VM 300 (`192.168.86.40` on `tower1`) runs TrueNAS Scale 24.10.2.4. SABnzbd is rate-limited to 40 MiB/s (`bandwidth_max = 40M`) to prevent NFS write saturation. Do NOT stop/unmount NFS-mounting LXCs (`202`, `203`, `205`, `213`, `230`) before touching TrueNAS (client disconnects deadlock `nfsd` and hang host `umount`).
 
-| Measure | Detail |
-|---------|--------|
-| 3-monitor quorum | thinkcentre1/2/3; no mon on tower1 or zotac |
-| osd.0 suicide timeout | 600s (prevents rapid-restart crash cascade) |
-| osd.2 CRUSH frozen | `osd_crush_update_on_start=false` — prevents auto-move on reboot |
-| ARR stack halted | SABnzbd write storms were the primary cascade trigger; arr-stack stopped until NAS migration |
-
-**OSD status summary:**
-- `osd.0` SSD thinkcentre1 — 5-crash history; first to remove post-migration
-- `osd.1` SSD thinkcentre2 — was nearfull at 86%, recovered after osd.0 rebalance
-- `osd.2` SSD thinkcentre3 — CRUSH placement frozen, stable
-- `osd.3` HDD thinkcentre3 — SMR, D-state cascade trigger
-- `osd.5` HDD tower1 — SMR (Seagate ST2000DM008), second to remove post-migration
-- `osd.4` — REMOVED (repurposed as `backup-hdd` dir storage on tower1)
-
-Full operational runbook: `docs/RUNBOOK.md` and `homelab-admin` skill `references/ceph.md`.
+Full operational runbooks: `docs/runbooks/` and `homelab-admin` skill (`references/monitoring.md`, `references/infrastructure.md`, `references/operations.md`).
 
 ---
 
 ## Automation Toolchain
 
 ```
-+-- Local Machine (macOS) ----+
-|                              |
-|  Makefile (orchestration)    |
-|       |                      |
-|       +-- Terraform          |  Provisions VMs + LXCs on Proxmox
-|       |   (bpg/proxmox)     |  State: terraform/terraform.tfstate
-|       |                      |
-|       +-- Ansible            |  Configures services inside VMs/LXCs
-|       |   (playbooks)        |  Inventory: ansible/inventory/hosts.yml
-|       |                      |
-|       +-- talosctl           |  Manages Talos Linux (no SSH)
-|       |                      |  Config: talos/_out/talosconfig
-|       |                      |
-|       +-- kubectl            |  Manages K8s workloads
-|       |                      |  Config: talos/_out/kubeconfig
-|       |                      |
-|       +-- Scripts            |  Bootstrap, destroy, DDNS, K8s base
-|                              |
-+------------------------------+
++-- Admin Workstation (Linux) ---+
+|                                |
+|  Makefile (orchestration)      |
+|       |                        |
+|       +-- Terraform            |  Provisions VMs + LXCs on Proxmox
+|       |   (bpg/proxmox)        |  State: terraform/terraform.tfstate
+|       |                        |
+|       +-- Ansible              |  Configures services inside VMs/LXCs
+|       |   (playbooks)          |  Inventory: ansible/inventory/hosts.yml
+|       |                        |
+|       +-- talosctl / kubectl   |  Manages Talos K8s cluster
+|       |                        |  Configs: talos/_out/ (backed up in Vaultwarden)
+|       |                        |
+|       +-- bw (Bitwarden CLI)   |  Injects Vaultwarden secrets via BW_SESSION
+|       |                        |
+|       +-- Scripts              |  Bootstrap, K8s recovery, certs, DDNS, NetBox seed
+|                                |
++--------------------------------+
 ```
 
 ## Smart Home Device Mapping

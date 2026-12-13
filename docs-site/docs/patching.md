@@ -11,22 +11,22 @@ Maintenance and update procedures for every component in the homelab.
 
 | Cadence | What |
 |---|---|
-| Weekly | Debian LXC packages (`apt update && apt upgrade`) |
-| Weekly | Docker image pulls (ARR, monitoring stacks) |
-| Monthly | Traefik binary update |
-| Monthly | Terraform provider update |
-| Quarterly | Talos + Kubernetes version bump |
-| As-needed | Proxmox VE host updates |
-| Weekly | Raspberry Pi packages |
-| Automatic | Home Assistant OTA updates |
-| Automatic | TrueNAS Scale updates |
+| Weekly | Debian 12 LTS LXC packages (`make patch-lxc`, includes `traefik-gw`) |
+| Weekly | Deliberate Docker digest bumps (`patch-docker-monday`..`friday`) |
+| Monthly | Traefik binary update (`v3.8.2`) |
+| Monthly | Terraform provider review (`bpg/proxmox ~> 0.66.0`) |
+| Quarterly | Talos + Kubernetes version bump (`v1.12.12` / `v1.35.12`) |
+| Planned | Proxmox VE host updates (`PVE 9.3.1` / `Corosync 3.2.0` / `Ceph 19.2.7`) |
+| As-online | Raspberry Pi packages (`make patch-pi`) |
+| Self-managed | Home Assistant OS OTA updates |
+| Planned | TrueNAS Scale updates (`24.10.2.4`; follow NFS hands-off rule) |
 
 ## Quick Patch Commands
 
 ```bash
 make patch-proxmox   # Proxmox hosts (serial, one at a time)
-make patch-lxc       # All LXC containers
-make patch-docker    # Docker compose pull + up -d on all stacks
+make patch-lxc       # All Debian 12 LXC containers (includes traefik-gw)
+make patch-docker    # Recreate Docker stacks (repo stacks are digest-pinned)
 make patch-pi        # Raspberry Pi devices
 ```
 
@@ -34,20 +34,15 @@ make patch-pi        # Raspberry Pi devices
 
 ## 1. Proxmox VE Hosts
 
-```bash
-ssh root@192.168.86.29  # or .30, .31
-apt update && apt list --upgradable
-apt upgrade -y
-pveversion
-```
+All 4 nodes (`pve1` `.29`, `pve2` `.30`, `pve3` `.31`, `tower1` `.130`) run **Proxmox VE 9.3.1 / Corosync 3.2.0 / Ceph Squid 19.2.7 / kernel 7.0.14-33**.
 
-**Ceph-safe reboot order:**
-1. `ceph status` -- must be HEALTH_OK
-2. `ceph osd set noout`
-3. Reboot one node
-4. Wait for rejoin, verify `ceph status`
-5. Repeat for next node
-6. `ceph osd unset noout`
+**Ceph-safe host patching order (`pve3` -> `pve2` -> `pve1` -> `tower1`):**
+1. Confirm PBS backups (`pbs-tc3`) are fresh and `ceph -s` is `HEALTH_OK` (`active+clean`)
+2. Set `ceph osd set noout` and `ceph osd set norebalance`
+3. Silence Alertmanager; pause all three healthchecks.io checks before `pve1` or `tower1`
+4. Cordon and drain K8s worker if present (`pve2`, `pve3`)
+5. Run `apt update && apt dist-upgrade` (or `make patch-proxmox`), reboot if kernel updated
+6. Wait for 4/4 quorum and Ceph `active+clean`, disable `openipmi` if failed, uncordon worker, unset `noout`/`norebalance`
 
 ---
 
@@ -56,97 +51,44 @@ pveversion
 ```bash
 make patch-lxc
 # Or single container:
-cd ansible && ansible-playbook playbooks/patch-lxc.yml --limit traefik
+cd ansible && ansible-playbook playbooks/patch-lxc.yml --limit traefik-gw
 ```
+
+After restarting a static-IP container, check `arping -I vmbr0 -c 3 <ip>` from a node to confirm no Wi-Fi DHCP IP conflict.
 
 ---
 
-## 3. Docker Compose Stacks
+## 3. Docker Compose Stacks (Digest-Pinned)
 
-### ARR Stack (192.168.86.22)
+Repo-defined Docker stacks are pinned by digest (`image: name:tag@sha256:<digest>  # <version>`), not `:latest`:
+1. Back up data with the stack stopped (`/root/patch-backups/`, mode 600) + fresh PBS backup.
+2. Verify `amd64` support with `docker manifest inspect <image:tag>` and `docker image inspect` before editing compose.
+3. Diff deployed vs repo compose before overwriting.
+4. Update digest, deploy, and verify the backend service directly (not just a Traefik 302 redirect to Authentik).
 
-```bash
-ssh root@192.168.86.22
-cd /opt/arr-stack && docker compose pull && docker compose up -d
-docker compose ps
-docker image prune -f
-```
-
-### Monitoring Stack (192.168.86.25)
-
-```bash
-ssh root@192.168.86.25
-cd /opt/monitoring && docker compose pull && docker compose up -d
-docker image prune -f
-```
+**Authentik (`2026.11.0`):** Must upgrade sequentially through every release line (see repo `docs/runbooks/authentik-upgrade.md`).
 
 ---
 
-## 4. Traefik Binary
+## 4. Traefik Binary (`v3.8.2`)
 
-Version pinned in `ansible/playbooks/setup-traefik.yml`. Update the variable, re-run:
-
-```bash
-cd ansible && ansible-playbook playbooks/setup-traefik.yml
-ssh root@192.168.86.20 "traefik version"
-```
+Version is pinned in `ansible/playbooks/setup-traefik.yml`. Verify SHA-256 checksum and ELF arch before swapping; see repo `docs/runbooks/traefik-upgrade.md`.
 
 ---
 
-## 5. Talos Linux + Kubernetes
+## 5. Talos Linux (`v1.12.12`) & Kubernetes (`v1.35.12`)
 
-```bash
-# Upgrade control plane first
-talosctl upgrade --nodes 192.168.86.101 --image ghcr.io/siderolabs/installer:v1.12.5
-
-# Then workers one at a time
-talosctl upgrade --nodes 192.168.86.111 --image ghcr.io/siderolabs/installer:v1.12.5
-talosctl upgrade --nodes 192.168.86.112 --image ghcr.io/siderolabs/installer:v1.12.5
-talosctl upgrade --nodes 192.168.86.113 --image ghcr.io/siderolabs/installer:v1.12.5
-
-# Verify
-kubectl get nodes
-talosctl health
-```
+1. Take an etcd snapshot outside git (`talosctl -n 192.168.86.101 etcd snapshot ...`) and fresh PBS backups of VMs 400, 410, 411.
+2. Upgrade **workers first** (cordon + drain, `--preserve --wait`, uncordon), then **control plane last** (with `--preserve` — single etcd member).
+3. Upgrade Kubernetes **one minor at a time** via `talosctl -n 192.168.86.101 upgrade-k8s --to <ver>`.
+4. Update `talos/talconfig.yaml` to match `kubectl get nodes`.
 
 ---
 
-## 6. Home Assistant / TrueNAS
+## 6. Home Assistant & TrueNAS (`24.10.2.4`)
 
-Both are self-managed via their web UIs. Back up before updating.
-
-- HA: Settings > System > Updates > Install
-- TrueNAS: System > Update > Check for Updates > Apply
-
----
-
-## 7. Raspberry Pi Devices
-
-```bash
-make patch-pi
-# Verify piboard after reboot:
-ssh bwoodwar@192.168.86.131 "sudo systemctl status piboard"
-```
-
----
-
-## 8. Kubernetes Manifests
-
-```bash
-# Update image tags in k8s/base/ manifests, then:
-make k8s-base
-kubectl get pods -n monitoring
-```
-
----
-
-## 9. Terraform Provider
-
-```bash
-cd terraform
-terraform init -upgrade
-terraform plan  # Verify no breaking changes
-```
+- **HA:** Back up first, then **Settings > System > Updates > Install**.
+- **TrueNAS:** Update via UI or QEMU guest agent (`midclt call update.update`), keeping the prior boot environment. **Do NOT stop/unmount NFS-mounting LXCs before touching TrueNAS** (deadlocks `nfsd`). Never `zpool upgrade` casually.
 
 ---
 
@@ -154,11 +96,13 @@ terraform plan  # Verify no breaking changes
 
 | Component | Strategy | Rationale |
 |---|---|---|
-| Docker images | `:latest` | Homelab -- favor freshness |
-| Traefik binary | Pinned (vX.Y.Z) | Critical path, test before upgrade |
-| Talos + K8s | Pinned | Deliberate rollout |
-| Terraform provider | Range (`~>`) | Allow patch, manual minor |
-| HAOS / TrueNAS | Self-managed | Built-in update mechanisms |
+| Docker images | Digest-pinned | Reproducible rollbacks; deliberate bumps |
+| Monitoring stack | Pinned semver (`v3.17.0` / `13.4.0` / `v0.61.1`) | Tested with `promtool test rules` |
+| Authentik | Pinned release line (`2026.11.0`) | Sequential hop upgrades required |
+| Traefik binary | Pinned (`v3.8.2`) | Critical ingress path |
+| Talos + K8s | Pinned (`v1.12.12` / `v1.35.12`) | Deliberate rolling upgrades |
+| Terraform provider | Range (`~> 0.66.0`) | Manual minor bumps after plan check |
+| HAOS / TrueNAS | Self-managed | Built-in boot env / backup rollback |
 
 ---
 
@@ -166,7 +110,8 @@ terraform plan  # Verify no breaking changes
 
 | Component | Procedure |
 |---|---|
-| Docker | Roll back to previous image digest, `docker tag`, `docker compose up -d` |
-| Traefik | Edit version in playbook, re-run `setup-traefik.yml` |
-| Talos | `talosctl rollback --nodes <ip>` |
-| Proxmox | `apt install <package>=<previous-version>` |
+| Docker | Revert digest in `docker-compose.yml`, restore DB/data backup if migrated, `docker compose up -d` |
+| Traefik | Restore `/root/traefik-<old>.bin`, `setcap cap_net_bind_service=ep`, `systemctl restart traefik` |
+| Talos | `talosctl rollback --nodes <ip>` (or restore etcd snapshot / PBS VM backup) |
+| TrueNAS | Boot previous boot environment under **System > Boot** |
+| Proxmox | Boot previous kernel or restore guest from PBS (`pbs-tc3`) |

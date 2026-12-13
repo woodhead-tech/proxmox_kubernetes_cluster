@@ -88,6 +88,13 @@ Useful commands: `show interfaces status`, `show mac address-table`.
    by this firmware.
 8. **`no ip http server`** disables the web GUI permanently — test on a spare
    before running in production.
+9. **CLI cannot shut down ports (verified 2026-11-25).** Under `configure terminal`
+   -> `interface gigabitethernet1/0/N`, this firmware only exposes `ip` and `lldp`
+   — disabling/shutting ports requires the web UI (`https://192.168.86.210`).
+10. **L2 loop / Corosync reflection (Kanboard #262).** Google Nest mesh points
+    wired via MoCA on `gi1/0/1` while also meshing with the primary router on
+    `gi1/0/3` reflect frames back onto the LAN (monitored by `nest-exporter`'s
+    `LanLoopReflection` alert on LXC 205).
 
 ## Serial console fallback
 

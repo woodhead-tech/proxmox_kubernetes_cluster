@@ -1,41 +1,37 @@
-# Website
+# Homelab Docs Site (`docs.woodhead.tech`)
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+Docusaurus static documentation site for the `woodhead.tech` Proxmox homelab, served from the `static-sites` LXC (VMID 228, `192.168.86.51:8081`) behind Traefik (`ansible/files/traefik/dynamic/static-sites.yml`).
 
-## Installation
-
-```bash
-yarn
-```
-
-## Local Development
+## Development & Build (from repo root)
 
 ```bash
-yarn start
+make docs-dev      # Start Docusaurus dev server with hot reload
+make docs-build    # Build static site into docs-site/build/
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-## Build
+Or directly inside `docs-site/`:
 
 ```bash
-yarn build
+npm install
+npm start          # local dev server
+npm run build      # production static build -> build/
 ```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
 
 ## Deployment
 
-Using SSH:
+Static site assets are deployed to the `static-sites` LXC (`192.168.86.51`) via:
 
 ```bash
-USE_SSH=true yarn deploy
+make static-sites
 ```
 
-Not using SSH:
+## Source Structure
 
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+- `docs/intro.md` — Landing overview and quick reference
+- `docs/architecture.md` — Network topology, IP allocation, storage, resource allocation, service groups
+- `docs/runbook.md` — Deployment walkthrough
+- `docs/patching.md` — Patching, digest pinning, and rollback procedures
+- `docs/roadmap.md` — Status and planned upgrades
+- `docs/kubernetes/` — Talos Linux and K8s workload docs
+- `docs/services/` — Per-service guides
+- `docs/consulting-ops/` — Consulting operational playbooks
