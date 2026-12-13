@@ -1,0 +1,79 @@
+# setup-offsite-kit.yml - Nightly encrypted "rebuild kit" uploaded to the offsite S3 bucket
+#
+# Runs on pve1 (most source containers live there; it reaches the other nodes over the cluster ssh keys).
+# The node holds ONLY the GPG public key, so it cannot decrypt what it uploads. The private key lives in
+# Vaultwarden ("Offsite kit GPG private key (homelab-offsite-kit)") plus an offline copy.
+#
+# Prerequisites (secrets are never stored in git):
+#   /etc/offsite-kit/writer.env  mode 600 with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, BUCKET, REGION
+#                                (writer key from Vaultwarden item "AWS offsite writer (homelab-offsite-writer)")
+#   var kit_pubkey_file          path to the armored public key (default: files/offsite-kit/recipient.pub.asc)
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup-offsite-kit.yml
+# Runbook: docs/runbooks/offsite-kit.md
+---
+- name: Deploy the offsite rebuild kit job
+  hosts: pve1
+  become: true
+  vars:
+    kit_fpr: DA83ED4FD1CE22DF13D181ACB45CD08724F56155
+    kit_pubkey_file: "{{ playbook_dir }}/../files/offsite-kit/recipient.pub.asc"
+
+  tasks:
+    - name: Fail early if the writer credentials are missing (never created or overwritten here)
+      ansible.builtin.stat:
+        path: /etc/offsite-kit/writer.env
+      register: kit_env
+      failed_when: not kit_env.stat.exists
+
+    - name: Config directory
+      ansible.builtin.file:
+        path: /etc/offsite-kit/gnupg
+        state: directory
+        mode: "0700"
+
+    - name: Recipient fingerprint
+      ansible.builtin.copy:
+        content: "{{ kit_fpr }}\n"
+        dest: /etc/offsite-kit/recipient.fpr
+        mode: "0644"
+
+    - name: Public key
+      ansible.builtin.copy:
+        src: "{{ kit_pubkey_file }}"
+        dest: /etc/offsite-kit/recipient.pub.asc
+        mode: "0644"
+      register: kit_pub
+
+    - name: Import the public key into the job's own GPG home
+      ansible.builtin.command: gpg --homedir /etc/offsite-kit/gnupg --batch --import /etc/offsite-kit/recipient.pub.asc
+      when: kit_pub.changed
+      changed_when: true
+
+    - name: Job script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-kit/offsite-kit.sh"
+        dest: /usr/local/sbin/offsite-kit.sh
+        mode: "0755"
+
+    - name: Systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-kit/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [offsite-kit.service, offsite-kit.timer]
+      register: kit_units
+
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: offsite-kit.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ kit_units.changed }}"
+
+    - name: Safety check - no private key may exist on the node
+      ansible.builtin.shell: gpg --homedir /etc/offsite-kit/gnupg --list-secret-keys 2>/dev/null | wc -l
+      register: kit_secret
+      changed_when: false
+      failed_when: kit_secret.stdout | int != 0

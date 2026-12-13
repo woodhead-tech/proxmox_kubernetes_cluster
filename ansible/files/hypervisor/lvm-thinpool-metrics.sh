@@ -5,6 +5,10 @@
 # Runs from cron every minute. Writes atomically so node-exporter never reads a half-written file.
 set -euo pipefail
 
+# cron runs with PATH=/usr/bin:/bin, where lvs (in /usr/sbin) is not found: the script failed every minute and the
+# metric went stale (found 2026-12-13; ~2,280 stray temp files per node had piled up since Dec 11).
+export PATH=/usr/sbin:/sbin:/usr/bin:/bin
+
 OUT_DIR="${TEXTFILE_DIR:-/var/lib/prometheus/node-exporter}"
 OUT="${OUT_DIR}/lvm_thinpool.prom"
 TMP=$(mktemp "${OUT}.XXXXXX")
