@@ -79,17 +79,14 @@ Static sites moved off the monitoring LXC (`.25`) to dedicated `static-sites` LX
 
 | Subdomain | Backend IP | Port | Auth | Config File | Notes |
 |-----------|-----------|------|------|-------------|-------|
-| `woodhead.tech` | Cloudflare Pages | -- | None | (Cloudflare) | Main consulting site (not routed through Traefik) |
+| ~~`woodhead.tech`~~ | decommissioned 2026-12-13 | -- | -- | -- | Consulting site: Pages project and apex/www DNS removed (mail records kept) |
 | `class2026.woodhead.tech` | Cloudflare Pages | -- | None | `graduation-site.yml` | Proxies to `ender-graduation.pages.dev` |
 | `docs.woodhead.tech` | 192.168.86.51 | 8081 | None | `static-sites.yml` | Homelab docs (Docusaurus) |
 | `resume.woodhead.tech` | 192.168.86.51 | 8082 | None | `static-sites.yml` | Resume site (Hugo) |
 | `lab.woodhead.tech` | 192.168.86.51 | 8083 | None | `static-sites.yml` | Homelab ops landing page |
 | `homelab.woodhead.tech` | 192.168.86.51 | 8084 | None | `static-sites.yml` | Homelab portfolio site |
-| `consulting.woodhead.tech` | 192.168.86.51 | 8085 | None | `static-sites.yml` | Consulting site (fallback container) |
-| `help.woodhead.tech` | 192.168.86.51 | 8086 | None | `static-sites.yml` | Help/support portal |
 | `v2mom.woodhead.tech` | 192.168.86.51 | 8087 | SSO | `static-sites.yml` | V2MOM planning dashboard |
 | `skypups.woodhead.tech` | redirect | -- | None | `skypups.yml` | Redirects to consulting Sky Pups proposal |
-| `tshirts-demo.woodhead.tech` | AWS EC2 (via wg1) | -- | None | (external) | T-Shirts ShopStack demo |
 
 ## Decommissioned / Stale Routes Still Present in `dynamic/`
 

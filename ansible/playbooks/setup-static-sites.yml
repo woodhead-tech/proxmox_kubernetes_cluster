@@ -12,7 +12,6 @@
 #   resume.woodhead.tech      (8082)
 #   lab.woodhead.tech         (8083)
 #   homelab.woodhead.tech     (8084)
-#   consulting.woodhead.tech  (8085)
 #   v2mom.woodhead.tech       (8087)
 #
 # Prerequisites:
@@ -33,9 +32,7 @@
       - resume-site
       - landing-site
       - homelab-site
-      - consulting-site
       - v2mom-site
-      - help-site
 
   tasks:
     # --- SSH Socket Activation Fix ---
@@ -202,32 +199,10 @@
           - "--no-perms"
       become: false
 
-    - name: Sync consulting-site pre-built HTML
-      ansible.builtin.synchronize:
-        src: "{{ playbook_dir }}/../../consulting-site/dist/"
-        dest: "{{ app_dir }}/consulting-site/build/html/"
-        delete: true
-        use_ssh_args: true
-        rsync_opts:
-          - "--no-perms"
-      become: false
-
     - name: Sync v2mom-site dashboard HTML content
       ansible.builtin.synchronize:
         src: "{{ playbook_dir }}/../files/static-sites/v2mom-site/html/"
         dest: "{{ app_dir }}/v2mom-site/build/html/"
-        delete: true
-        use_ssh_args: true
-        rsync_opts:
-          - "--no-perms"
-      become: false
-
-    # ShopStack help site is a Docusaurus build; sync its build/ output.
-    # Rebuild first with: (cd help-site && npm ci && npm run build)
-    - name: Sync help-site pre-built HTML (Docusaurus)
-      ansible.builtin.synchronize:
-        src: "{{ playbook_dir }}/../../help-site/build/"
-        dest: "{{ app_dir }}/help-site/build/html/"
         delete: true
         use_ssh_args: true
         rsync_opts:
