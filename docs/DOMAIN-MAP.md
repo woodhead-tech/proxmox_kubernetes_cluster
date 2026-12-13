@@ -88,7 +88,7 @@ Static sites moved off the monitoring LXC (`.25`) to dedicated `static-sites` LX
 | `consulting.woodhead.tech` | 192.168.86.51 | 8085 | None | `static-sites.yml` | Consulting site (fallback container) |
 | `help.woodhead.tech` | 192.168.86.51 | 8086 | None | `static-sites.yml` | Help/support portal |
 | `v2mom.woodhead.tech` | 192.168.86.51 | 8087 | SSO | `static-sites.yml` | V2MOM planning dashboard |
-| `skypups.woodhead.tech` | redirect | -- | None | `skypups.yml` | Redirects to consulting Sky Pups proposal |
+| ~~`skypups.woodhead.tech`~~ | decommissioned 2026-12-13 | -- | -- | `disabled/skypups.yml` | Route, DNS and AWS demo resources removed; demo site archived in `archive/skypups-demo-site/` |
 | `tshirts-demo.woodhead.tech` | AWS EC2 (via wg1) | -- | None | (external) | T-Shirts ShopStack demo |
 
 ## Decommissioned / Stale Routes Still Present in `dynamic/`
