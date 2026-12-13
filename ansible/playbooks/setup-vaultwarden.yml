@@ -75,21 +75,38 @@
         mode: "0600"
       notify: restart vaultwarden
 
-    - name: Pull Vaultwarden image
-      community.docker.docker_image:
-        name: vaultwarden/server:latest
-        source: pull
-        force_source: false
+    # Vaultwarden terminates TLS itself on 443 (ROCKET_TLS in docker-compose.yml, certs from /opt/vaultwarden/ssl) and Traefik proxies to
+    # https://192.168.86.43:443 with insecureSkipVerify, so a self-signed certificate is enough. Only created when missing so an
+    # existing certificate is never replaced.
+    - name: Create the vaultwarden ssl directory
+      ansible.builtin.file:
+        path: "{{ vaultwarden_dir }}/ssl"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
+    - name: Generate a self-signed TLS certificate for Vaultwarden if none exists
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=vaultwarden.woodhead.tech
+          -keyout {{ vaultwarden_dir }}/ssl/key.pem -out {{ vaultwarden_dir }}/ssl/cert.pem
+        creates: "{{ vaultwarden_dir }}/ssl/cert.pem"
+      notify: restart vaultwarden
+
+    # The image is pinned by digest in docker-compose.yml, so compose pulls exactly that content when it is missing.
+    # (A separate "pull vaultwarden/server:latest" step used to live here; it ignored the pin, so it was removed.)
     - name: Start Vaultwarden
       community.docker.docker_compose_v2:
         project_src: "{{ vaultwarden_dir }}"
         state: present
+        pull: missing
 
-    - name: Verify Vaultwarden is responding
+    - name: Verify Vaultwarden is responding (HTTPS on 443, self-signed certificate)
       ansible.builtin.uri:
-        url: "http://localhost:80/"
-        status_code: [200, 301, 302]
+        url: "https://localhost:443/alive"
+        validate_certs: false
+        status_code: [200]
       retries: 6
       delay: 5
 

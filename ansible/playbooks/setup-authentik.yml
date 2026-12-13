@@ -106,13 +106,26 @@
         path: "{{ auth_base_dir }}/{{ item }}"
         state: directory
         mode: "0755"
+      # No "redis" (removed from authentik in 2025.10) and no "media" (moved under data/ in 2025.12, created below).
+      # "blueprints" holds declarative provider/application definitions that the worker applies (see ansible/files/authentik/blueprints/).
       loop:
         - ""
-        - media
         - certs
         - templates
         - postgres
-        - redis
+        - blueprints
+
+    # authentik 2025.12+ keeps local storage under /data (media in data/media). The server runs as uid 1000, so it must own them.
+    - name: Create Authentik data directories owned by the authentik user
+      ansible.builtin.file:
+        path: "{{ auth_base_dir }}/{{ item }}"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0755"
+      loop:
+        - data
+        - data/media
 
     # --- Generate Secrets ---
     - name: Check if .env already exists
@@ -149,9 +162,53 @@
     - name: Copy woodhead.tech logo to Authentik media directory
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../assets/logo.png"
-        dest: "{{ auth_base_dir }}/media/logo.png"
+        dest: "{{ auth_base_dir }}/data/media/logo.png"
+        owner: "1000"
+        group: "1000"
         mode: "0644"
       notify: Restart authentik
+
+    # --- Blueprints (Proxmox VE single sign-on) ---
+    # The worker applies any file in /blueprints/custom automatically and re-applies it when it changes, so no restart is needed.
+    - name: Sync Authentik blueprints
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/authentik/blueprints/"
+        dest: "{{ auth_base_dir }}/blueprints/"
+        mode: "0644"
+
+    # The blueprint reads the OIDC client secret with !Env, supplied to the worker by docker-compose.yml from this .env.
+    # Source: the PROXMOX_OIDC_CLIENT_SECRET environment variable if set, otherwise the Vaultwarden secure note
+    # "Authentik OIDC client secret (Proxmox)" via the bw CLI on the machine running Ansible (needs an unlocked vault).
+    - name: Read the Proxmox OIDC client secret from Vaultwarden
+      ansible.builtin.shell:
+        cmd: "bw get item 'Authentik OIDC client secret (Proxmox)' | jq -r .notes"
+      delegate_to: localhost
+      become: false
+      register: proxmox_oidc_secret_bw
+      changed_when: false
+      failed_when: false   # a missing/locked vault must not abort the deploy; it is reported by the warning task below
+      no_log: true
+      when: lookup('ansible.builtin.env', 'PROXMOX_OIDC_CLIENT_SECRET') | length == 0
+
+    - name: Ensure the OIDC client secret is in the Authentik .env
+      ansible.builtin.lineinfile:
+        path: "{{ auth_base_dir }}/.env"
+        regexp: "^PROXMOX_OIDC_CLIENT_SECRET="
+        line: "PROXMOX_OIDC_CLIENT_SECRET={{ proxmox_oidc_secret }}"
+        mode: "0600"
+      vars:
+        proxmox_oidc_secret: "{{ lookup('ansible.builtin.env', 'PROXMOX_OIDC_CLIENT_SECRET') or (proxmox_oidc_secret_bw.stdout | default('') | trim) }}"
+      no_log: true
+      notify: Restart authentik
+      when: (lookup('ansible.builtin.env', 'PROXMOX_OIDC_CLIENT_SECRET') or (proxmox_oidc_secret_bw.stdout | default('') | trim)) | length == 64
+
+    - name: Warn loudly when the OIDC client secret could not be found
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: no valid (64 character) PROXMOX_OIDC_CLIENT_SECRET found in the environment or in Vaultwarden
+          ("Authentik OIDC client secret (Proxmox)"; unlock the vault first: export BW_SESSION=...). The existing value in
+          {{ auth_base_dir }}/.env is left untouched. On a fresh deploy the Proxmox SSO blueprint will fail to apply until the secret is set.
+      when: (lookup('ansible.builtin.env', 'PROXMOX_OIDC_CLIENT_SECRET') or (proxmox_oidc_secret_bw.stdout | default('') | trim)) | length != 64
 
     # --- Deploy ---
     - name: Copy Docker Compose file

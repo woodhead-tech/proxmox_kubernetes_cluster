@@ -11,7 +11,8 @@
 
 ---
 - name: Patch Debian LXC containers
-  hosts: lxc_services
+  # traefik-gw lives in its own inventory group, so it must be listed here or it is never patched (found 2026-12-12).
+  hosts: lxc_services:traefik
   become: true
   gather_facts: true
   serial: 2  # Patch 2 containers at a time to avoid overloading

@@ -26,7 +26,7 @@ services:
   # Central time-series database. Scrapes all targets at 15s intervals.
   # 30-day retention (~8-12 GB at this scale).
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     container_name: prometheus
     user: "1000:1000"
     command:
@@ -45,7 +45,8 @@ services:
   # Datasources and dashboard providers are auto-provisioned from config files.
   # Community dashboards can be imported by ID from grafana.com.
   grafana:
-    image: grafana/grafana-oss:13.0.2
+    # Grafana 13.x is published as grafana/grafana (the -oss repository stops at 13.0.2).
+    image: grafana/grafana:13.4.0
     container_name: grafana
     user: "1000:1000"
     environment:
@@ -90,7 +91,8 @@ services:
   # --- cAdvisor: Docker Container Metrics ---
   # Exposes per-container CPU, memory, network, and disk I/O metrics.
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    # cAdvisor moved to ghcr.io/google/cadvisor (gcr.io/cadvisor stops at v0.55).
+    image: ghcr.io/google/cadvisor:v0.61.1
     container_name: cadvisor
     privileged: true
     volumes:

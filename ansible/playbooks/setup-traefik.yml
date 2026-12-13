@@ -17,7 +17,7 @@
 - name: Configure Traefik reverse proxy
   hosts: traefik
   vars:
-    traefik_version: "v3.2.0"
+    traefik_version: "v3.8.2"   # upgraded from v3.2.0 on 2026-12-12, see docs/runbooks/traefik-upgrade.md
     traefik_arch: "linux_amd64"
     traefik_bin: "/usr/local/bin/traefik"
     traefik_config_dir: "/etc/traefik"

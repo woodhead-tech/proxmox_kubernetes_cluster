@@ -1,6 +1,6 @@
 # docker-compose.yml - Authentik identity provider
 #
-# Stack: PostgreSQL 16 + Redis + Authentik server + worker
+# Stack: PostgreSQL 16 + Authentik server + worker (Redis removed with the 2025.10 upgrade)
 # Credentials are loaded from /opt/authentik/.env (generated at deploy time).
 #
 # After starting:
@@ -12,7 +12,8 @@
 
 services:
   postgresql:
-    image: docker.io/library/postgres:16-alpine
+    # Database pinned by digest 2026-12-12; a major version change here is a dump/restore, not a pull.
+    image: docker.io/library/postgres:16-alpine@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab
     container_name: authentik-postgres
     restart: unless-stopped
     healthcheck:
@@ -31,25 +32,10 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
 
-  redis:
-    image: docker.io/library/redis:alpine
-    container_name: authentik-redis
-    command: --save "" --loglevel warning
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
-      start_period: 20s
-      interval: 30s
-      retries: 5
-      timeout: 3s
-    volumes:
-      - /opt/authentik/redis:/data
-    # Loopback-only: lets the host-network server reach redis via docker-proxy
-    ports:
-      - "127.0.0.1:6379:6379"
+  # Redis was removed from authentik in 2025.10 (tasks, cache and sessions live in PostgreSQL now), so there is no redis service here.
 
   server:
-    image: ghcr.io/goauthentik/server:2024.12.3
+    image: ghcr.io/goauthentik/server:2026.11.0
     container_name: authentik-server
     restart: unless-stopped
     command: server
@@ -57,7 +43,6 @@ services:
     # from other LXCs/hosts on the same bridge without hairpin NAT issues.
     network_mode: host
     environment:
-      AUTHENTIK_REDIS__HOST: 127.0.0.1
       AUTHENTIK_POSTGRESQL__HOST: 127.0.0.1
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__NAME: authentik
@@ -65,36 +50,46 @@ services:
       AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
       AUTHENTIK_LOG_LEVEL: info
+      # 2026.5 changed the default listen address from 0.0.0.0 to [::]. Traefik connects over IPv4 (192.168.86.28:9000),
+      # so keep the listeners explicit instead of depending on the container's IPv6 handling.
+      AUTHENTIK_LISTEN__HTTP: 0.0.0.0:9000
+      AUTHENTIK_LISTEN__HTTPS: 0.0.0.0:9443
+      # 2026.8: X-Forwarded-Proto/Host/For are only trusted from these addresses. Traefik (192.168.86.20) terminates TLS and the embedded
+      # outpost talks to the server over loopback. A wrong list makes HTTPS look like HTTP and breaks login redirects.
+      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: 192.168.86.20/32,127.0.0.0/8,::1/128
+      # Required from 2026.11 (authentik refuses to start without a base URL).
+      AUTHENTIK_WEB__BASE_URL: https://auth.woodhead.tech
     volumes:
-      - /opt/authentik/media:/media
+      # 2025.12 moved local storage to /data (media lives in data/media); owned by uid 1000, the server user.
+      - /opt/authentik/data:/data
       - /opt/authentik/templates:/templates
     depends_on:
       postgresql:
         condition: service_healthy
-      redis:
-        condition: service_healthy
 
   worker:
-    image: ghcr.io/goauthentik/server:2024.12.3
+    image: ghcr.io/goauthentik/server:2026.11.0
     container_name: authentik-worker
     restart: unless-stopped
     command: worker
     user: root
     environment:
-      AUTHENTIK_REDIS__HOST: redis
       AUTHENTIK_POSTGRESQL__HOST: postgresql
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
       AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      # Client secret for the Proxmox OIDC provider declared in blueprints/proxmox.yaml (read with !Env there). Value lives in
+      # /opt/authentik/.env (never in git) and in Vaultwarden. Only the worker applies blueprints, so only the worker gets it.
+      PROXMOX_OIDC_CLIENT_SECRET: ${PROXMOX_OIDC_CLIENT_SECRET}
     volumes:
+      # Declarative provider/application definitions (git: ansible/files/authentik/blueprints/), applied automatically by the worker.
+      - /opt/authentik/blueprints:/blueprints/custom:ro
       - /var/run/docker.sock:/var/run/docker.sock
-      - /opt/authentik/media:/media
+      - /opt/authentik/data:/data
       - /opt/authentik/certs:/certs
       - /opt/authentik/templates:/templates
     depends_on:
       postgresql:
-        condition: service_healthy
-      redis:
         condition: service_healthy

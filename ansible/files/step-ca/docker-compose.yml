@@ -2,7 +2,8 @@ version: '3'
 
 services:
   step-ca:
-    image: smallstep/step-ca:latest
+    # Pinned by digest 2026-12-12 (no version label; built 2026-03-23). The CA must not change unreviewed.
+    image: smallstep/step-ca:latest@sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270
     container_name: step-ca
     ports:
       - "9000:9000"
