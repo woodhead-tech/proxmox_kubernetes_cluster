@@ -34,3 +34,10 @@ ansible/files/wireguard/clients/
 *.swp
 *.swo
 watchdog/config.env
+
+# terraform/offsite-backup is its own root module: keep its state, plans and variable files out of git
+terraform/offsite-backup/*.tfstate
+terraform/offsite-backup/*.tfstate.*
+terraform/offsite-backup/*.tfvars
+terraform/offsite-backup/*.tfplan
+terraform/offsite-backup/crash.log
