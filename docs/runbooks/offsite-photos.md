@@ -9,6 +9,7 @@ Encrypted copy of the Immich originals and database dumps to `s3://woodhead-home
   about 110 MB each; without them a restore has files but no albums, faces or metadata). Skipped: `thumbs/`, `encoded-video/` (regenerable).
 - **Read-only on the NFS mount.** The job never unmounts or restarts anything; NFS clients stay hands-off (TrueNAS nfsd hang, see
   `truenas-nfsd-hang-after-client-reboot.md`).
+- **Timezone:** the container clock is UTC, so the env file exports `TZ=America/Los_Angeles`; the bandwidth timetable below is Pacific time (found 2026-12-13: it had been running 8 hours off).
 - **Throttle:** `BWLIMIT="07:00,512k 22:00,1500k"` in the env file, deliberately low because it shares the uplink with the PBS seed
   (1 MiB/s day, 3 MiB/s night). Raise it after the PBS seed finishes.
 - **Encryption:** same rclone crypt password and salt as the PBS push (Vaultwarden note "Offsite PBS rclone crypt (password + salt)"), different bucket prefix.

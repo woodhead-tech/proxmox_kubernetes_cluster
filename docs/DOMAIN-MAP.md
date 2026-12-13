@@ -86,7 +86,7 @@ Static sites moved off the monitoring LXC (`.25`) to dedicated `static-sites` LX
 | `lab.woodhead.tech` | 192.168.86.51 | 8083 | None | `static-sites.yml` | Homelab ops landing page |
 | `homelab.woodhead.tech` | 192.168.86.51 | 8084 | None | `static-sites.yml` | Homelab portfolio site |
 | `v2mom.woodhead.tech` | 192.168.86.51 | 8087 | SSO | `static-sites.yml` | V2MOM planning dashboard |
-| `skypups.woodhead.tech` | redirect | -- | None | `skypups.yml` | Redirects to consulting Sky Pups proposal |
+| ~~`skypups.woodhead.tech`~~ | decommissioned 2026-12-13 | -- | -- | `disabled/skypups.yml` | Route, DNS and AWS demo resources removed; demo site archived in `archive/skypups-demo-site/` |
 
 ## Decommissioned / Stale Routes Still Present in `dynamic/`
 

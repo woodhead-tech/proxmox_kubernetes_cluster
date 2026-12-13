@@ -197,7 +197,7 @@ All routes terminate wildcard TLS (`*.woodhead.tech`) via Cloudflare DNS-01 on `
 | `resume.woodhead.tech` | `http://192.168.86.51:8082` | none | `static-sites.yml` |
 | `sabnzbd.woodhead.tech` | `http://192.168.86.22:8080` | `authentik@file` | `arr-stack.yml` |
 | `scanner.woodhead.tech` | `http://192.168.86.32:3000` | `authentik@file` (decommissioned) | `sdr.yml` |
-| `skypups.woodhead.tech` | redirect | `skypups-to-consulting` | `skypups.yml` |
+| ~~`skypups.woodhead.tech`~~ | decommissioned 2026-12-13 | -- | `disabled/skypups.yml` |
 | `sonarr.woodhead.tech` | `http://192.168.86.22:8989` | `authentik@file` | `arr-stack.yml` |
 | `step-ca.woodhead.tech` | `https://192.168.86.36:9000` | `lan-only@file` | `step-ca.yml` |
 | `tasks.woodhead.tech` | `http://192.168.86.33:8000` | `authentik@file` | `kanboard.yml` |
