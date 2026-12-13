@@ -4,6 +4,7 @@ Encrypted copy of `/mnt/pbs-backup/pbs` (PBS CT 223) to `s3://woodhead-homelab-o
 Glacier Instant Retrieval). Script `/usr/local/sbin/offsite-pbs.sh`, timer `offsite-pbs.timer` daily 06:45, repo
 `ansible/files/offsite-pbs/`, playbook `setup-offsite-pbs.yml`. Started 2026-12-13.
 
+- **Timezone:** the container clock is UTC, so the env file exports `TZ=America/Los_Angeles`; the bandwidth timetable below is Pacific time (found 2026-12-13: it had been running 8 hours off).
 - **Throttle:** `/etc/offsite-pbs/env` `BWLIMIT="07:00,1M 22:00,3M"` (MiB/s: about 8 Mbit by day, 24 Mbit overnight). Edit and it
   applies from the next batch. The seed (about 170 GB, 152k files) takes roughly 1.5 days at these rates.
 - **Encryption:** rclone crypt (file and directory names too). Password and salt: Vaultwarden note "Offsite PBS rclone crypt
