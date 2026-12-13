@@ -14,6 +14,7 @@ Encrypted copy of the Immich originals and database dumps to `s3://woodhead-home
   (1 MiB/s day, 3 MiB/s night). Raise it after the PBS seed finishes.
 - **Encryption:** same rclone crypt password and salt as the PBS push (Vaultwarden note "Offsite PBS rclone crypt (password + salt)"), different bucket prefix.
 - **Ledger:** `/var/lib/offsite-photos/ledger.txt` (path|size|mtime); copy-only, no deletes remotely. Watch: `journalctl -u offsite-photos -f`, `cat /var/lib/offsite-photos/metrics.prom`.
+- **Monitoring & alerts:** `offsite-push.sh` writes `/var/lib/prometheus/node-exporter/offsite_photos.prom` (mode 644, atomic replace) after each batch and on exit, scraped by `prometheus-node-exporter` on CT 230 (`192.168.86.55:9100`). Alerts in `offsite_backup`: `OffsitePhotosStale` (>36h without progress), `OffsitePhotosMetricMissing` (absent 2h), `OffsitePhotosBatchesFailing` (failed batches >0 for 2h).
 - **Restore:** read-only restore identity + the crypt secrets: `rclone copy offsite:upload /path`, restore the newest DB dump
   from `backups/` per the Immich restore docs (note: dumps made before 2026-12-13 are v2.7.5/pg14 and need the matching Immich version),
   then run the library scan. Not yet tested.

@@ -35,6 +35,31 @@ LC_ALL=C comm -23 "$CUR" "$LEDGER" > "$PEND"
 TOTAL=$(wc -l < "$PEND"); echo "pending files: $TOTAL (ledger $(wc -l < "$LEDGER"))"
 
 BATCHES=0; FAILED=0; SENT=0; START=$(date +%s)
+TEXTFILE_DIR=${TEXTFILE_DIR:-/var/lib/prometheus/node-exporter}
+
+# Publish metrics to $STATE and node-exporter's textfile dir (if present). Called after each batch and on exit so
+# multi-day seeds stay observable without false-firing stall alerts. chmod 644 overrides umask 077 for the exporter user.
+write_metrics() {
+  local now last_ok last_prog tmp
+  now=$(date +%s)
+  last_ok=$(cat "$STATE/last_success" 2>/dev/null || echo 0)
+  last_prog=$(cat "$STATE/last_progress" 2>/dev/null || echo "$last_ok")
+  tmp="$STATE/metrics.prom.$$"
+  {
+    echo "offsite_pbs_last_attempt_timestamp $now"
+    echo "offsite_pbs_last_success_timestamp $last_ok"
+    echo "offsite_pbs_last_progress_timestamp $last_prog"
+    echo "offsite_pbs_pending_files $((TOTAL - SENT))"
+    echo "offsite_pbs_ledger_files $(wc -l < "$LEDGER")"
+    echo "offsite_pbs_failed_batches $FAILED"
+  } > "$tmp" && mv "$tmp" "$STATE/metrics.prom"
+  if [ -d "$TEXTFILE_DIR" ]; then
+    cp "$STATE/metrics.prom" "$TEXTFILE_DIR/offsite_pbs.prom.$$" \
+      && chmod 644 "$TEXTFILE_DIR/offsite_pbs.prom.$$" \
+      && mv "$TEXTFILE_DIR/offsite_pbs.prom.$$" "$TEXTFILE_DIR/offsite_pbs.prom"
+  fi
+}
+
 send_list() {  # send_list <list file of key lines>: chunks first is the caller's job
   local list=$1 b
   rm -rf "$STATE/b"; mkdir -p "$STATE/b"; split -l "$BATCH" -d "$list" "$STATE/b/part."
@@ -47,10 +72,12 @@ send_list() {  # send_list <list file of key lines>: chunks first is the caller'
          --bwlimit "$BWLIMIT" --transfers "$TRANSFERS" --checkers 2 --tpslimit 20 --retries 3 --low-level-retries 5 \
          --s3-no-check-bucket --s3-no-head --s3-storage-class GLACIER_IR --stats 0 --log-level ERROR; then
       cat "$b" >> "$LEDGER"; SENT=$((SENT + $(wc -l < "$b")))
+      [ -z "${MAX_BATCHES:-}" ] && date +%s > "$STATE/last_progress"
     else
       FAILED=$((FAILED + 1)); echo "batch $(basename "$b") failed" >&2
     fi
     BATCHES=$((BATCHES + 1)); echo "progress: batches=$BATCHES sent=$SENT/$TOTAL failed=$FAILED"
+    write_metrics
     [ -n "${MAX_BATCHES:-}" ] && [ "$BATCHES" -ge "$MAX_BATCHES" ] && return 0
   done
 }
@@ -62,11 +89,10 @@ grep -vE '^\.chunks/' "$PEND" > "$STATE/pend.other" || true
 if [ "$FAILED" -eq 0 ] && [ -z "${MAX_BATCHES:-}" ] && [ -s "$STATE/pend.other" ]; then send_list "$STATE/pend.other"; fi
 
 END=$(date +%s)
-{
-  echo "offsite_pbs_last_attempt_timestamp $END"
-  [ "$FAILED" -eq 0 ] && echo "offsite_pbs_last_success_timestamp $END"
-  echo "offsite_pbs_pending_files $((TOTAL - SENT))"; echo "offsite_pbs_ledger_files $(wc -l < "$LEDGER")"
-  echo "offsite_pbs_failed_batches $FAILED"
-} > "$STATE/metrics.prom"
+if [ "$FAILED" -eq 0 ] && [ -z "${MAX_BATCHES:-}" ]; then
+  echo "$END" > "$STATE/last_success"
+  echo "$END" > "$STATE/last_progress"
+fi
+write_metrics
 echo "done: sent=$SENT failed_batches=$FAILED seconds=$((END - START))"
 [ "$FAILED" -eq 0 ]

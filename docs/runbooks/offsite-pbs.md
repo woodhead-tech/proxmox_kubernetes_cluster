@@ -13,6 +13,7 @@ Glacier Instant Retrieval). Script `/usr/local/sbin/offsite-pbs.sh`, timer `offs
   (path|size|mtime) records what was sent; new or changed files are sent with `--no-check-dest --s3-no-head`. Chunks go first, indexes
   last. Nothing is ever deleted remotely, so the bucket only grows until the planned monthly cleanup.
 - **Watch it:** `journalctl -u offsite-pbs -f`, `cat /var/lib/offsite-pbs/metrics.prom`, `wc -l /var/lib/offsite-pbs/ledger.txt` against about 152k.
+- **Monitoring & alerts:** the script writes `/var/lib/prometheus/node-exporter/offsite_pbs.prom` (mode 644, atomic replace) after each batch and on exit, scraped by `prometheus-node-exporter` on CT 223 (`192.168.86.49:9100`). Alerts in `offsite_backup`: `OffsitePbsStale` (>36h without progress), `OffsitePbsMetricMissing` (absent 2h), `OffsitePbsBatchesFailing` (failed batches >0 for 2h).
 - **Stop / pause:** `systemctl stop offsite-pbs` (safe: the ledger is written only after a finished batch). Restart resumes.
 - **If the ledger is lost** the job re-uploads everything (wasteful, not harmful: same keys, versioned).
 - **Restore (needs the crypt secrets + a read identity):** create an access key for `homelab-offsite-restore`, configure the same crypt
