@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew step-ca ECDSA TLS certificates for internal homelab backends
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/step-backend-certs.sh

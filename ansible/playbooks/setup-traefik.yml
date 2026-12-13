@@ -92,6 +92,17 @@
       loop:
         - "{{ traefik_config_dir }}"
         - "{{ traefik_dynamic_dir }}"
+        - "{{ traefik_config_dir }}/certs"
+
+    # Internal CA root used by backend serversTransports (proxmox, pbs, vaultwarden)
+    - name: Deploy step-ca root certificate for backend TLS verification
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/traefik/certs/step-root-ca.crt"
+        dest: "{{ traefik_config_dir }}/certs/step-root-ca.crt"
+        owner: "{{ traefik_user }}"
+        group: "{{ traefik_group }}"
+        mode: "0644"
+      notify: Restart Traefik
 
     # --- Static Configuration ---
     - name: Deploy Traefik static configuration

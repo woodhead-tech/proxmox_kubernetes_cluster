@@ -40,4 +40,5 @@ http:
 
   serversTransports:
     vaultwardenTransport:
-      insecureSkipVerify: true
+      rootCAs:
+        - /etc/traefik/certs/step-root-ca.crt

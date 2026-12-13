@@ -21,4 +21,5 @@ http:
 
   serversTransports:
     pbs-transport:
-      insecureSkipVerify: true
+      rootCAs:
+        - /etc/traefik/certs/step-root-ca.crt
