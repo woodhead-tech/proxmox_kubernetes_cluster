@@ -81,6 +81,7 @@ Static sites moved off the monitoring LXC (`.25`) to dedicated `static-sites` LX
 |-----------|-----------|------|------|-------------|-------|
 | ~~`woodhead.tech`~~ | decommissioned 2026-12-13 | -- | -- | -- | Consulting site: Pages project and apex/www DNS removed (mail records kept) |
 | `class2026.woodhead.tech` | Cloudflare Pages | -- | None | `graduation-site.yml` | Proxies to `ender-graduation.pages.dev` |
+| `minis.woodhead.tech` | GCP Cloud Run (`woodhead-mini-shelf`, us-west1) | -- | None (Google Sign-In allowlist for uploads) | -- | Mini Shelf miniature painting gallery. External: DNS-only CNAME to `ghs.googlehosted.com` (Cloud Run domain mapping), not routed through Traefik/Authentik. Health: `/api/health`. Ops notes in the `homelab-admin` skill (operations.md, "External Cloud Apps"); code in `~/Workspace/mini-shelf` |
 | `docs.woodhead.tech` | 192.168.86.51 | 8081 | None | `static-sites.yml` | Homelab docs (Docusaurus) |
 | `resume.woodhead.tech` | 192.168.86.51 | 8082 | None | `static-sites.yml` | Resume site (Hugo) |
 | `lab.woodhead.tech` | 192.168.86.51 | 8083 | None | `static-sites.yml` | Homelab ops landing page |
