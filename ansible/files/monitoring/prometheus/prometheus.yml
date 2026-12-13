@@ -96,6 +96,25 @@ scrape_configs:
       - targets: ["192.168.86.66:9100"]
         labels:
           instance: "netbox"
+      # Proxmox hypervisors (make hypervisor-exporter). role="hypervisor" separates real host metrics
+      # from the LXC ones: inside a container the CPU figure from node-exporter is NOT reliable (see
+      # alerts.yml HighCpuUsage), but on the hypervisors it is the real thing. instance matches the PVE node name.
+      - targets: ["192.168.86.29:9100"]
+        labels:
+          instance: "thinkcentre1"
+          role: "hypervisor"
+      - targets: ["192.168.86.30:9100"]
+        labels:
+          instance: "thinkcentre2"
+          role: "hypervisor"
+      - targets: ["192.168.86.31:9100"]
+        labels:
+          instance: "thinkcentre3"
+          role: "hypervisor"
+      - targets: ["192.168.86.130:9100"]
+        labels:
+          instance: "tower1"
+          role: "hypervisor"
 
   # cAdvisor: Docker container metrics (local)
   - job_name: "cadvisor"
@@ -371,6 +390,27 @@ scrape_configs:
           # - 192.168.86.48    # claude-code  # DISABLED 2026-11-25: dev-desktop LXC 220 decommissioned
           - 192.168.86.51    # static-sites
           - 192.168.86.66    # netbox
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # DNS resolver probe: the dnsmasq LXC (.35, on pve1) must answer an internal name with Traefik's address.
+  # NOTE (2026-12-12): nothing is configured to use .35 (every host and guest uses the router .1 then 8.8.8.8), so this
+  # probes the split-horizon helper, not a dependency. netsvc1 (.207, "Secondary DNS + NTP" in docs/diagrams tab 1)
+  # does NOT exist (confirmed by Brandon 2026-12-12; it is only a diagram/inventory entry), so it is not probed. When
+  # it is built (Kanboard #286), add targets: ["192.168.86.207"] with labels role: "secondary" here.
+  - job_name: "blackbox-dns"
+    metrics_path: /probe
+    params:
+      module: [dns_internal]
+    static_configs:
+      - targets: ["192.168.86.35"]
+        labels:
+          role: "primary"
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

@@ -1,0 +1,27 @@
+# hostboard.yml - Host Board (at-a-glance host dashboard) route
+#
+# Routes hosts.woodhead.tech to the hostboard container on the monitoring LXC (192.168.86.25:8090).
+# Protected by Authentik SSO like the other admin tools. The container only exposes the static page and a
+# read-only GET proxy to Prometheus (query, query_range, alerts).
+#
+# Deploy: this file must land in /etc/traefik/dynamic on the Traefik LXC (192.168.86.20); Traefik watches that
+# directory. `make traefik` does it but needs scripts/ddns/cloudflare.env locally; copying just this file works too.
+http:
+  routers:
+    hostboard:
+      rule: "Host(`hosts.woodhead.tech`)"
+      entryPoints:
+        - websecure
+      service: hostboard
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "*.woodhead.tech"
+      middlewares:
+        - authentik@file
+
+  services:
+    hostboard:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.86.25:8090"

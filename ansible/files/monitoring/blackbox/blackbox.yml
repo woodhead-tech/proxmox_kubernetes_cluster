@@ -82,3 +82,18 @@ modules:
     timeout: 5s
     icmp:
       preferred_ip_protocol: ip4
+
+  # DNS probe: ask a resolver for an internal name and require Traefik's address back. The primary resolver
+  # (dnsmasq on CT 221, .35) answers *.woodhead.tech with Traefik by wildcard; a resolver that is down, or
+  # answers differently (e.g. a public record), fails the probe. Used for .35 and the would-be secondary (.207).
+  dns_internal:
+    prober: dns
+    timeout: 5s
+    dns:
+      query_name: "grafana.woodhead.tech"
+      query_type: "A"
+      preferred_ip_protocol: ip4
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_not_matches_regexp:
+          - ".*\\t192\\.168\\.86\\.20$"

@@ -198,3 +198,101 @@ tests:
               runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#service_health"
               summary: "Service down: https://192.168.86.49:8007"
               description: "HTTP probe to https://192.168.86.49:8007 has been failing for over 2 minutes."
+
+  # Guest CPU comes from Proxmox (pve-exporter), joined to the guest name. Every node reports every guest, so the
+  # same guest appears four times: it must produce ONE alert, carry the guest name, and not fire at 50%.
+  - interval: 1m
+    input_series:
+      - series: 'pve_cpu_usage_ratio{id="lxc/235", instance="192.168.86.29"}'
+        values: '0.92x30'
+      - series: 'pve_cpu_usage_ratio{id="lxc/235", instance="192.168.86.30"}'
+        values: '0.92x30'
+      - series: 'pve_cpu_usage_ratio{id="lxc/235", instance="192.168.86.31"}'
+        values: '0.92x30'
+      - series: 'pve_cpu_usage_ratio{id="lxc/235", instance="192.168.86.130"}'
+        values: '0.92x30'
+      - series: 'pve_guest_info{id="lxc/235", name="netbox", node="tower1", type="lxc", instance="192.168.86.29"}'
+        values: '1x30'
+      - series: 'pve_guest_info{id="lxc/235", name="netbox", node="tower1", type="lxc", instance="192.168.86.30"}'
+        values: '1x30'
+      - series: 'pve_cpu_usage_ratio{id="lxc/232", instance="192.168.86.29"}'
+        values: '0.50x30'
+      - series: 'pve_guest_info{id="lxc/232", name="mealie", node="thinkcentre1", type="lxc", instance="192.168.86.29"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: GuestHighCpuUsage
+        exp_alerts:
+          - exp_labels:
+              id: lxc/235
+              name: netbox
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
+              summary: "High CPU: netbox (92% of its allotted CPU)"
+              description: "netbox (lxc/235) has used over 85% of its allotted CPU for 10 minutes, as measured by Proxmox."
+
+  # The container-CPU artifact must no longer alert: node-exporter inside an LXC says 90% busy, but HighCpuUsage now
+  # only looks at role="hypervisor" series.
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{instance="netbox", mode="idle", cpu="0"}'
+        values: '0+0.1x40'
+      - series: 'node_cpu_seconds_total{instance="netbox", mode="idle", cpu="1"}'
+        values: '0+0.1x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HighCpuUsage
+        exp_alerts: []
+
+  # Swap on a hypervisor: fires above 60% for an hour, not at today's ~50%.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_SwapTotal_bytes{instance="thinkcentre1", role="hypervisor"}'
+        values: '8000000000x90'
+      - series: 'node_memory_SwapFree_bytes{instance="thinkcentre1", role="hypervisor"}'
+        values: '2400000000x90'   # 70% used
+      - series: 'node_memory_SwapTotal_bytes{instance="thinkcentre2", role="hypervisor"}'
+        values: '8000000000x90'
+      - series: 'node_memory_SwapFree_bytes{instance="thinkcentre2", role="hypervisor"}'
+        values: '4000000000x90'   # 50% used (today's level): must not alert
+      - series: 'node_memory_SwapTotal_bytes{instance="tower1", role="hypervisor"}'
+        values: '0x90'            # no swap configured: 0/0 is NaN, which must not alert
+      - series: 'node_memory_SwapFree_bytes{instance="tower1", role="hypervisor"}'
+        values: '0x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: HostSwapHigh
+        exp_alerts:
+          - exp_labels:
+              instance: thinkcentre1
+              role: hypervisor
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#host_resources"
+              summary: "Swap 70% used on thinkcentre1"
+              description: "Hypervisor thinkcentre1 has had over 60% of its swap in use for an hour: it is short of RAM. See docs/runbooks/rebalance-2026-12-12.md."
+
+  # Thin-pool metadata: warning at 75%, critical at 90%.
+  - interval: 1m
+    input_series:
+      - series: 'lvm_thinpool_metadata_percent{instance="tower1", vg="pve", pool="data"}'
+        values: '75x20'
+      - series: 'lvm_thinpool_metadata_percent{instance="thinkcentre1", vg="pve", pool="data"}'
+        values: '1.3x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ThinPoolMetadataHigh
+        exp_alerts:
+          - exp_labels:
+              instance: tower1
+              vg: pve
+              pool: data
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#storage"
+              summary: "Thin pool pve/data metadata 75% on tower1"
+              description: "Metadata of the LVM thin pool on tower1 is above 70%. Full metadata makes the pool read-only; see docs/runbooks/lvm-thin-pool-exhaustion.md."
+      - eval_time: 15m
+        alertname: ThinPoolMetadataCritical
+        exp_alerts: []
