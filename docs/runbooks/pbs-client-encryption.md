@@ -22,10 +22,11 @@ shred -u /tmp/pbs-tc3.enc
 ```
 
 ## Verification
-Inspect the newest backup manifest on PBS (`CT 223`):
+Confirm new snapshots show the key fingerprint under `encrypted` via Proxmox:
 ```bash
-pct exec 223 -- bash -c 'ls -dt /mnt/pbs-backup/pbs/ct/228/* | head -n 1 | xargs -I{} grep -oE "\"crypt-mode\":\"[^\"]+\"" {}/index.json | sort -u'
-# Expect: "crypt-mode":"encrypt"
+pvesh get /nodes/thinkcentre1/storage/pbs-tc3/content --vmid 228 --output-format json \
+  | python3 -c 'import sys,json; [print(r["volid"], r.get("encrypted")) for r in sorted(json.load(sys.stdin), key=lambda x: x["ctime"])[-3:]]'
+# Expect the newest snapshot to show fingerprint 4a:bc:fd:59:...
 ```
 
 ## Rollback (stop encrypting future backups)
