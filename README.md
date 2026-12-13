@@ -1,6 +1,6 @@
 # Proxmox Kubernetes Cluster
 
-Homelab infrastructure-as-code for [woodhead.tech](https://woodhead.tech) — a 4-node Proxmox VE cluster with shared Ceph storage, a Talos Linux Kubernetes cluster, LXC application stacks, Traefik ingress, Authentik SSO, and Prometheus/Grafana observability.
+Homelab infrastructure-as-code for woodhead.tech — a 4-node Proxmox VE cluster with shared Ceph storage, a Talos Linux Kubernetes cluster, LXC application stacks, Traefik ingress, Authentik SSO, and Prometheus/Grafana observability.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ Ziply Fiber ONT
     |       +-- Step-CA LXC 222 (.36) -- Internal SSH certificate authority
     |       +-- Vaultwarden LXC 226 (.43) -- Password manager (TLS :443)
     |       +-- PBS LXC 223 (.49) -- Proxmox Backup Server 3.4.9-2 (pbs-tc3)
-    |       +-- Static Sites LXC 228 (.51) -- docs, resume, lab, homelab, consulting, help, v2mom
+    |       +-- Static Sites LXC 228 (.51) -- docs, resume, lab, homelab, v2mom
     |       +-- Hermes LXC 224 (.52) -- Hermes AI agent/dashboard
     |       +-- draw.io LXC 229 (.53) -- Self-hosted diagram editor
     |       +-- Immich LXC 230 (.55) -- Photo/video library
@@ -38,7 +38,7 @@ Ziply Fiber ONT
     |       +-- Photos LXC 218 (.65) -- Graduation photos upload app
     |       +-- NetBox LXC 235 (.66) -- NetBox 4.7 DCIM/IPAM
     |
-    +-- WireGuard LXC 208 (192.168.86.39) -- VPN tunnel (UDP 51820 wg0 + ShopStack wg1)
+    +-- WireGuard LXC 208 (192.168.86.39) -- VPN tunnel (UDP 51820 wg0)
     +-- TrueNAS Scale 24.10.2.4 VM 300 (192.168.86.40, tower1) -- ZFS + NFS media storage
     +-- Home Assistant OS VM 301 (192.168.86.41, pve1) -- Smart home automation
     +-- Talos K8s Cluster (v1.12.12 / K8s v1.35.12) -- VIP .100 | CP .101 (tower1) | Workers .111 (pve2), .112 (pve3)
@@ -119,7 +119,7 @@ Run `make help` for the complete list.
 | `certs-push`, `certs-pull`, `certs-check` | Certs | Back up/restore K8s configs to Vaultwarden and check TLS expiry |
 | `patch-proxmox`, `patch-lxc`, `patch-docker`, `patch-docker-monday`..`friday`, `patch-pi` | Patching | OS and container updates |
 | `harden`, `harden-ssh` | Security | SSH drop-in (key-only root, AEAD ciphers), fail2ban, Proxmox firewall |
-| `docs-build`, `docs-dev`, `resume-build`, `consulting-build` | Sites | Build static web sites |
+| `docs-build`, `docs-dev`, `resume-build` | Sites | Build static web sites |
 
 ## Project Structure
 
@@ -170,7 +170,7 @@ Run `make help` for the complete list.
 | PBS 3.4.9-2 | LXC 223 | `.49` | Active | `pbs.woodhead.tech` |
 | Hermes | LXC 224 | `.52` | Active | `hermes.woodhead.tech` |
 | Vaultwarden 1.37.5 | LXC 226 | `.43` | Active | `vault.woodhead.tech` |
-| Static Sites | LXC 228 | `.51` | Active | `docs/resume/lab/homelab/consulting/help/v2mom.woodhead.tech` |
+| Static Sites | LXC 228 | `.51` | Active | `docs/resume/lab/homelab/v2mom.woodhead.tech` |
 | draw.io 32.8.3 | LXC 229 | `.53` | Active | `draw.woodhead.tech` |
 | Immich | LXC 230 | `.55` | Active | `immich.woodhead.tech` |
 | wger | LXC 231 | `.58` | Active | `wger.woodhead.tech` |

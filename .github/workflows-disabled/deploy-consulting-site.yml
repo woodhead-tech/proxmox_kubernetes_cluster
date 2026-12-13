@@ -1,3 +1,4 @@
+# DISABLED 2026-12-13: consulting business decommissioned (Pages project deleted). Move back to .github/workflows/ to redeploy.
 name: Deploy consulting site to Cloudflare Pages
 
 on:

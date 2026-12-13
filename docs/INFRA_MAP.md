@@ -10,7 +10,7 @@ Generated: 2026-12-13 from commit `0dae5cb` (plus uncommitted NetBox/diagrams)
 | Service | IP | VMID | Node | Group | Role | always_on? |
 |---------|-----|------|------|-------|------|-----------|
 | traefik-gw | 192.168.86.20 | 200 | pve1 | core | Traefik v3.8.2 reverse proxy ingress | yes |
-| wireguard | 192.168.86.39 | 208 | pve1 | core | WireGuard VPN (`wg0` remote + `wg1` ShopStack) | yes |
+| wireguard | 192.168.86.39 | 208 | pve1 | core | WireGuard VPN (`wg0` remote; the `wg1` ShopStack hub was decommissioned 2026-12-13) | yes |
 | truenas | 192.168.86.40 | 300 (VM) | tower1 | storage | TrueNAS Scale 24.10.2.4 — ZFS pool, NFS exports | yes |
 | authentik | 192.168.86.28 | 207 | pve1 | security | Authentik 2026.11.0 SSO (`forwardAuth` + Proxmox OIDC) | yes |
 | homeassistant | 192.168.86.41 | 301 (VM) | pve1 | home | Home Assistant OS smart home automation | no |
@@ -20,7 +20,7 @@ Generated: 2026-12-13 from commit `0dae5cb` (plus uncommitted NetBox/diagrams)
 | kanboard | 192.168.86.33 | 211 | pve1 | apps | Kanboard project management | no |
 | photos | 192.168.86.65 | 218 | pve1 | apps | Graduation photos upload app | no |
 | hermes | 192.168.86.52 | 224 | pve1 | apps | Hermes AI agent/dashboard (`:9119`) | no |
-| static-sites | 192.168.86.51 | 228 | pve1 | apps | Static web properties (`docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) | no |
+| static-sites | 192.168.86.51 | 228 | pve1 | apps | Static web properties (`docs`, `resume`, `lab`, `homelab`, `v2mom`) | no |
 | drawio | 192.168.86.53 | 229 | tower1 | apps | Self-hosted draw.io 32.8.3 diagram editor | no |
 | immich | 192.168.86.55 | 230 | tower1 | apps | Immich photo/video library (`:2283`) | no |
 | wger | 192.168.86.58 | 231 | pve1 | apps | wger workout tracker | no |
@@ -55,7 +55,7 @@ Generated: 2026-12-13 from commit `0dae5cb` (plus uncommitted NetBox/diagrams)
 | 2 | **authentik** (`192.168.86.28`) | 30+ routes | `authentik@file` forwardAuth on 30+ Traefik routers (arr-stack, monitoring, Host Board, Proxmox, PBS, TrueNAS, NetBox, draw.io, Immich, Kanboard, Mealie, wger, Yarnl, Waaagh, Hermes, V2MOM, CC2, Vaultwarden `/admin`, Traefik dash); Proxmox OIDC realm; `security` group (`always_on`, `required_by: [media, apps]`) |
 | 3 | **arr-stack** (`192.168.86.22`) | 14 | 12 Traefik routers (`arr-stack.yml`) + TrueNAS NFS `/media` mount + `setup-arr-stack.yml` + `patch-docker-tuesday` |
 | 4 | **monitoring-stack** (`192.168.86.25`) | 12 | 6 Traefik routes (grafana, prometheus, alertmanager, hosts, netmap, booth) + scrapes 80 targets (4 hypervisors + 13 LXCs + blackbox + PVE + Ceph + NUT) + watchdog cron + healthchecks.io dead-man's switch |
-| 5 | **static-sites** (`192.168.86.51`) | 9 | 7 Traefik routes (`static-sites.yml`: docs, resume, lab, homelab, consulting, help, v2mom) + `setup-static-sites.yml` + `apps` group |
+| 5 | **static-sites** (`192.168.86.51`) | 9 | 5 Traefik routes (`static-sites.yml`: docs, resume, lab, homelab, v2mom) + `setup-static-sites.yml` + `apps` group |
 | 6 | **vaultwarden** (`192.168.86.43`) | 8 | `BW_SESSION` secrets source for `make monitoring`, `make watchdog`, `make ddns`, `make certs-push/pull`, Authentik Proxmox OIDC secret; `vaultwarden.yml`; `infra` group |
 | 7 | **truenas** (`192.168.86.40`) | 7 | `storage` group (`always_on`, `required_by: [media]`); NFS `/mnt/truenas-media` bind-mounted into CTs 202/203/205/213/230; `truenas.yml`; `setup-truenas.yml` |
 | 8 | **pbs** (`192.168.86.49`) | 6 | 5 nightly `vzdump` backup jobs (`pbs-tc3`); `pbs.yml`; `infra` group; pre-upgrade backup target for all CTs/VMs |
@@ -165,14 +165,12 @@ All routes terminate wildcard TLS (`*.woodhead.tech`) via Cloudflare DNS-01 on `
 | `booth.woodhead.tech` | `http://192.168.86.25:8088` | none | `booth.yml` |
 | `cc2.woodhead.tech` | `http://192.168.86.54:8080` | `authentik@file` | `cc2.yml` |
 | `class2026.woodhead.tech` | `https://ender-graduation.pages.dev` | none | `graduation-site.yml` |
-| `consulting.woodhead.tech` | `http://192.168.86.51:8085` | none | `static-sites.yml` |
 | `docs.woodhead.tech` | `http://192.168.86.51:8081` | none | `static-sites.yml` |
 | `draw.woodhead.tech` | `http://192.168.86.53:8080` | `authentik@file` | `drawio.yml` |
 | `ender3.woodhead.tech` | `http://192.168.86.138:80` | none (offline) | `klipper.yml` |
 | `ender5.woodhead.tech` | `http://192.168.86.136:80` | none (offline) | `klipper.yml` |
 | `flaresolverr.woodhead.tech` | `http://192.168.86.22:8191` | `authentik@file` | `arr-stack.yml` |
 | `grafana.woodhead.tech` | `http://192.168.86.25:3000` | `authentik@file` | `monitoring.yml` |
-| `help.woodhead.tech` | `http://192.168.86.51:8086` | none | `static-sites.yml` |
 | `hermes.woodhead.tech` | `http://192.168.86.52:9119` | `authentik@file` | `hermes.yml` |
 | `home.woodhead.tech` | `http://192.168.86.41:8123` | none (HA own auth) | `homeassistant.yml` |
 | `homelab.woodhead.tech` | `http://192.168.86.51:8084` | none | `static-sites.yml` |
@@ -245,7 +243,7 @@ All routes terminate wildcard TLS (`*.woodhead.tech`) via Cloudflare DNS-01 on `
 | mailcow | `.34` | 8080 (+ 25/465/587/993) | 8080 | Mailcow web + mail ports |
 | step-ca | `.36` | 9000 | 9000 | Internal SSH CA |
 | vaultwarden | `.43` | 443 | 443 | `vault.woodhead.tech` (TLS direct) |
-| docs/resume/lab/homelab/consulting/help/v2mom | `.51` | 8081–8087 | 80 | Static web sites (`static-sites` LXC 228) |
+| docs/resume/lab/homelab/v2mom | `.51` | 8081–8087 | 80 | Static web sites (`static-sites` LXC 228) |
 | drawio | `.53` | 8080 | 8080 | `draw.woodhead.tech` (32.8.3) |
 | immich | `.55` | 2283 | 2283 | `immich.woodhead.tech` |
 | waaagh | `.63` | 8040 | 8040 | `waaagh.woodhead.tech` |
@@ -299,7 +297,7 @@ Cluster: `talos-proxmox` — **Talos v1.12.12 / Kubernetes v1.35.12** (3 nodes: 
 ## Cross-group Surprises
 
 1. **Monitoring LXC (`observability`, `.25`) still hosts `booth`, `netmap`, `hostboard`, and the broken `errors.yml` catch-all**
-   Static sites (`docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) moved to `static-sites` LXC 228 (`.51`), so stopping monitoring no longer takes those down — but `errors.yml` still points at `.25:8083` (returns 502; Kanboard #260), and stopping LXC 205 silences all Prometheus alerting and watchdog checks (pause healthchecks.io first).
+   Static sites (`docs`, `resume`, `lab`, `homelab`, `v2mom`) moved to `static-sites` LXC 228 (`.51`), so stopping monitoring no longer takes those down — but `errors.yml` still points at `.25:8083` (returns 502; Kanboard #260), and stopping LXC 205 silences all Prometheus alerting and watchdog checks (pause healthchecks.io first).
 2. **`vaultwarden` (`infra`, `.43`) is a deploy-time dependency for `observability`, `core`, `security`, and `k8s`**
    `make monitoring`, `make watchdog`, `make ddns`, `make certs-push/pull`, and Authentik's Proxmox OIDC secret all pull credentials from Vaultwarden via `BW_SESSION`.
 3. **`arr-stack` (`media`, `.22`) depends on Gluetun WireGuard VPN (`WG_PRIVATE_KEY`) and TrueNAS NFS (`storage`)**

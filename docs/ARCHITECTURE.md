@@ -120,12 +120,12 @@ Active cluster inventory (verified 2026-12-12/13; `zotac` `.147` decommissioned 
 | 192.168.86.35      | dns               | LXC    | 221  | pve1   | local-lvm | dnsmasq split-horizon DNS (`*.woodhead.tech` -> `.20`) |
 | 192.168.86.36      | step-ca           | LXC    | 222  | pve1   | local-lvm | Smallstep step-ca internal SSH CA |
 | 192.168.86.38      | pwnagotchi        | LXC    | 216  | pve3   | local-lvm | Stopped / decommissioned (still present in `pct list`) |
-| 192.168.86.39      | wireguard         | LXC    | 208  | pve1   | local-lvm | WireGuard VPN (`wg0` remote + `wg1` ShopStack) |
+| 192.168.86.39      | wireguard         | LXC    | 208  | pve1   | local-lvm | WireGuard VPN (`wg0` remote; `wg1` ShopStack hub decommissioned 2026-12-13) |
 | 192.168.86.40      | truenas           | VM     | 300  | tower1 | local-lvm | TrueNAS Scale 24.10.2.4 NAS (16 GB RAM, ZFS, NFSv4.2) |
 | 192.168.86.41      | homeassistant     | VM     | 301  | pve1   | local-lvm | Home Assistant OS VM (`:8123`, no guest agent) |
 | 192.168.86.43      | vaultwarden       | LXC    | 226  | pve1   | local-lvm | Vaultwarden 1.37.5 password vault (TLS `:443`) |
 | 192.168.86.49      | pbs               | LXC    | 223  | pve3   | local-lvm | Proxmox Backup Server 3.4.9-2 (`pbs-tc3`, `:8007`) |
-| 192.168.86.51      | static-sites      | LXC    | 228  | pve1   | local-lvm | Static web sites (`docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) |
+| 192.168.86.51      | static-sites      | LXC    | 228  | pve1   | local-lvm | Static web sites (`docs`, `resume`, `lab`, `homelab`, `v2mom`) |
 | 192.168.86.52      | hermes            | LXC    | 224  | pve1   | local-lvm | Hermes AI agent/dashboard (`:9119`) |
 | 192.168.86.53      | drawio            | LXC    | 229  | tower1 | vmdata    | Self-hosted draw.io 32.8.3 (`draw.woodhead.tech`) |
 | 192.168.86.54      | elegoo-cc2        | Device | --   | --     | --        | Elegoo Centauri Carbon 2 (`cc2.woodhead.tech`) |
