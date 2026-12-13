@@ -17,8 +17,10 @@
 # is handled by the Makefile targets.
 
 clusterName: talos-proxmox
-talosVersion: v1.12.5
-kubernetesVersion: v1.35.2
+# Versions the running cluster was upgraded to on 2026-12-12 (Talos 1.12.5 -> 1.12.12, Kubernetes 1.32.0 -> 1.35.12, one minor at a time).
+# Before that this file said v1.35.2 while the cluster actually ran v1.32.0: keep it in step with `kubectl get nodes` after every upgrade.
+talosVersion: v1.12.12
+kubernetesVersion: v1.35.12
 endpoint: https://192.168.86.100:6443  # Update with your VIP
 
 # Control plane nodes
