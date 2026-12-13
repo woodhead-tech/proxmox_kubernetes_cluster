@@ -1,0 +1,22 @@
+# tls-options.yml - pin Traefik's TLS policy so a Traefik upgrade cannot silently loosen it (Kanboard #274, encryption audit).
+# The file provider hot-reloads this; remove the file to roll back (Traefik then falls back to its built-in defaults).
+tls:
+  options:
+    default:
+      # TLS 1.0/1.1 are already refused today; this makes it explicit.
+      minVersion: VersionTLS12
+      # Refuse handshakes whose SNI matches no certificate (scanners, bare-IP requests) instead of serving the self-signed
+      # "TRAEFIK DEFAULT CERT". Checked 2026-12-13: nothing in the lab reaches Traefik over HTTPS by IP (probes use names,
+      # the watchdog/healer use http :8082 or SSH).
+      sniStrict: true
+      # TLS 1.2 suites only (TLS 1.3 suites are fixed by the Go runtime): ECDHE + AEAD, no CBC, no static RSA, no 3DES/RC4.
+      # ECDSA variants are listed so certificates issued later from step-ca (ECDSA P-256, Kanboard #273/#278) keep working.
+      cipherSuites:
+        - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+        - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+        - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+        - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+        - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+      # curvePreferences is deliberately NOT set: pinning curves would drop Go's default hybrid post-quantum key exchange
+      # (X25519MLKEM768) for clients that offer it.
