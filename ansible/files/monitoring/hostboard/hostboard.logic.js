@@ -137,7 +137,6 @@
     hosts.forEach(function (h) {
       var inst = neInstanceFor(h.name, neInstances);
       h.neInstance = inst;
-      var hasNe = inst != null && ne.up[inst] === 1;
       var has = function (map) { return map && inst != null && isNum(map[inst]); };
       var up = pve.up ? pve.up[h.id] : undefined;
       h.running = up === 1;

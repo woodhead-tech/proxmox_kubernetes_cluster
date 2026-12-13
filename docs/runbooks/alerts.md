@@ -113,7 +113,7 @@ If `HEALTH_WARN` returns with this in place, osd.0 is slow well beyond its own b
 - `PveStorageHigh` / `PveStorageCritical`: `pvesm status` on the node. `local-lvm` is the LVM thin
   pool: a full pool goes read-only and takes every guest disk with it. Do not wait for 100%. See
   `docs/runbooks/lvm-thin-pool-exhaustion.md` and `plex-null-preferences-after-thin-pool-ro.md`.
-  Thin-pool metadata % is not yet exported; check `lvs -a` on the node.
+  Thin-pool *metadata* usage is a separate alert, `ThinPoolMetadataHigh` / `ThinPoolMetadataCritical` (next entries).
 - `CephCapacityHigh` / `CephCapacityCritical`: `ceph df`. The nearfull ratio is 85%.
 - `ThinPoolMetadataHigh` / `ThinPoolMetadataCritical`: the thin pool's *metadata* is filling, from the textfile collector
   (`/usr/local/bin/lvm-thinpool-metrics`, cron every minute, installed by `make hypervisor-exporter`). A full metadata area makes the
