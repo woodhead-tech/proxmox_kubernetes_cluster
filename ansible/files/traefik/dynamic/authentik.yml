@@ -48,6 +48,9 @@ http:
       forwardAuth:
         address: "http://192.168.86.28:9000/outpost.goauthentik.io/auth/traefik"
         trustForwardHeader: true
+        # Traefik 3.6+ warns when this is unlimited (a misbehaving auth backend could exhaust memory). authentik's
+        # forward-auth answers are only headers/redirects, so 1 MiB is far more than enough.
+        maxResponseBodySize: 1048576
         authResponseHeaders:
           - X-authentik-username
           - X-authentik-groups
