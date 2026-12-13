@@ -4,9 +4,10 @@ At-a-glance operations dashboard for the homelab: https://hosts.woodhead.tech (b
 
 ## What it shows
 - **Top bar:** Combined severity chips across subsystems, services, and instances; clickable firing alert tags (the always-firing `Watchdog` heartbeat is hidden); view tabs (`All`, `Subsystems`, `Services`, `Instances`); quick links to Grafana, Proxmox, and Wall mode (`?wall=1`); search filter, `Problems only`, and `Pause`.
-- **Cluster & Subsystems (7 cards, worst first, click for detail drawer):**
+- **Cluster & Subsystems (8 cards, 4×2 grid, worst first, click for detail drawer):**
   - **Ceph Storage:** `ceph_health_status`, PGs active+clean, OSDs up+in, 15m avg OSD commit latency (`avg_over_time(ceph_osd_commit_latency_ms[15m])`, warn 50ms / crit 100ms), capacity used %.
   - **Kubernetes (Talos):** `kube-state-metrics` (`192.168.86.101:30080`) + K8s API TLS probe (`192.168.86.100:6443`): nodes Ready/NotReady, running/pending/failed pods (excluding `Succeeded` CronJobs from not-ready checks), 1h container restarts (warn >=5 / crit >=15), unavailable Deployments/DaemonSets, and K8s/Talos versions. Click for per-node and degraded workload breakdown.
+  - **TrueNAS (NAS):** VM `qemu/300` status/CPU/RAM/network/uptime (`proxmox-pve`), `tank/media` ZFS pool capacity & NFSv4 mount health (`node_filesystem_*` on `192.168.86.40:*`, warn >=80% / crit >=90%), NFSv4 ops/s, and HTTPS UI probe (`https://192.168.86.40:443`).
   - **Offsite Backups:** Rebuild Kit (`offsite_kit_*`), PBS Push (`offsite_pbs_*`), and Immich Photos (`offsite_photos_*`) freshness and failed counts. Initial cloud seeds track `last_progress_timestamp` and file progress % when `last_success_timestamp == 0`.
   - **TLS Certificates:** Traefik public wildcard (`traefik_tls_certs_not_after`, warn <14d / crit <3d) and `blackbox-tls-cert` backend certs (warn <7d / crit <1d), matching `alerts.yml`. Click the card for per-cert days remaining.
   - **Network & WiFi:** Nest Wifi router WAN status, points up, 10m LAN loop reflected frames (`increase(nest_lan_reflected_frames_total[10m]) > 5`), and internal DNS (`.35`) probe.
@@ -23,7 +24,7 @@ At-a-glance operations dashboard for the homelab: https://hosts.woodhead.tech (b
 - Guests on nodes outside the cluster (stale inventory such as the decommissioned zotac) are hidden.
 
 Thresholds (warn / critical) live in `hostboard.logic.js`: CPU 80/95, RAM 85/95, swap 50/80, load per core 1/2, temperature 70/85, disk 80/92,
-thin pool 80/90, thin metadata 70/85, Ceph 15m commit latency 50/100 ms, Ceph capacity 75/85%, UPS load 70/85%. A stopped guest that is set to start on boot is critical; one that is not is "off".
+thin pool 80/90, thin metadata 70/85, Ceph 15m commit latency 50/100 ms, Ceph capacity 75/85%, TrueNAS ZFS pool 80/90%, UPS load 70/85%. A stopped guest that is set to start on boot is critical; one that is not is "off".
 
 ## How it is served
 `hostboard` container on the monitoring LXC (`192.168.86.25:8090`, nginx 1.28 pinned by digest, read-only filesystem). Only four files are in the web
@@ -34,7 +35,7 @@ root (`index.html`, `style.css`, `hostboard.logic.js`, `hostboard.app.js`). ngin
 - Traefik route: `ansible/files/traefik/dynamic/hostboard.yml` must exist in `/etc/traefik/dynamic/` on the Traefik LXC (`.20`, owner `traefik:traefik`, mode 644).
   Traefik watches the directory. `make traefik` does it but needs `scripts/ddns/cloudflare.env` locally; copying the single file also works.
 - Static-only change (HTML/CSS/JS): `scp` the four files to `/opt/monitoring/hostboard/html/` on `.25`, then compare `md5sum` with the repo. No restart needed.
-- Tests: `cd ansible/files/monitoring/hostboard && node --test test/logic.test.js` (22 tests).
+- Tests: `cd ansible/files/monitoring/hostboard && node --test test/logic.test.js` (23 tests).
 - Render check without a browser session: `chromium --headless=new --no-sandbox --virtual-time-budget=12000 --screenshot=out.png http://192.168.86.25:8090/`.
 
 ## Troubleshooting

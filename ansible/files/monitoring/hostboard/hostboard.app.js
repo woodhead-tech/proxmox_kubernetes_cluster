@@ -84,6 +84,21 @@
     k8sDeploysUnavail: 'kube_deployment_status_replicas_unavailable > 0',
     k8sDsUnavail: 'kube_daemonset_status_number_unavailable > 0',
 
+    // TrueNAS (VM qemu/300 + NFSv4 tank/media pool + HTTPS UI probe)
+    nasVmUp: 'max(pve_up{id="qemu/300"})',
+    nasUiUp: 'probe_success{job="blackbox-https-insecure",instance="https://192.168.86.40:443"}',
+    nasPoolSize: 'max(node_filesystem_size_bytes{device=~"192\\\\.168\\\\.86\\\\.40:.*",fstype=~"nfs.*"})',
+    nasPoolAvail: 'max(node_filesystem_avail_bytes{device=~"192\\\\.168\\\\.86\\\\.40:.*",fstype=~"nfs.*"})',
+    nasNfsErr: 'max(node_filesystem_device_error{device=~"192\\\\.168\\\\.86\\\\.40:.*",fstype=~"nfs.*"})',
+    nasNfsOps: 'sum(rate(node_nfs_requests_total[2m]))',
+    nasRx: 'max(rate(pve_network_receive_bytes_total{id="qemu/300"}[2m]))',
+    nasTx: 'max(rate(pve_network_transmit_bytes_total{id="qemu/300"}[2m]))',
+    nasCpu: 'max(pve_cpu_usage_ratio{id="qemu/300"})',
+    nasMemUsed: 'max(pve_memory_usage_bytes{id="qemu/300"})',
+    nasMemSize: 'max(pve_memory_size_bytes{id="qemu/300"})',
+    nasUptime: 'max(pve_uptime_seconds{id="qemu/300"})',
+    nasCertDays: '(probe_ssl_earliest_cert_expiry{job="blackbox-https-insecure",instance="https://192.168.86.40:443"} - time()) / 86400',
+
     // Scrape target health
     upCount: 'count(up == 1)',
     totalCount: 'count(up)',
@@ -178,6 +193,12 @@
         podsPhase: raw.k8sPodsPhase, podsNotReady: raw.k8sPodsNotReady,
         restarts1h: raw.k8sRestarts1h, restartsTotal: raw.k8sRestartsTotal,
         deploysUnavail: raw.k8sDeploysUnavail, dsUnavail: raw.k8sDsUnavail
+      },
+      nas: {
+        vmUp: raw.nasVmUp, uiUp: raw.nasUiUp, poolSize: raw.nasPoolSize, poolAvail: raw.nasPoolAvail,
+        nfsErr: raw.nasNfsErr, nfsOps: raw.nasNfsOps, rx: raw.nasRx, tx: raw.nasTx,
+        cpu: raw.nasCpu, memUsed: raw.nasMemUsed, memSize: raw.nasMemSize, uptime: raw.nasUptime,
+        certDays: raw.nasCertDays
       },
       offsite: raw.offsite,
       certs: certs,

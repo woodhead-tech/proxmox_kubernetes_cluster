@@ -33,6 +33,7 @@
     thinMeta: [70, 85],     // % of an LVM thin pool metadata
     cephLatMs: [50, 100],   // ms OSD commit latency
     cephUsed: [75, 85],     // % cluster capacity
+    nasUsed: [80, 90],      // % ZFS pool capacity
     upsLoad: [70, 85]       // % UPS load
   };
   var LABEL = {
@@ -665,6 +666,65 @@
           { label: 'Cluster', value: clusterLabel, sev: unavailTotal > 0 ? SEV.WARN : SEV.OK, wide: true }
         ],
         detail: { rows: detailRows, note: 'Scraped via kube-state-metrics (192.168.86.101:30080) + blackbox-tls-cert API probe (.100:6443).' }
+      });
+    })();
+
+    // 1c. TrueNAS (NAS)
+    (function () {
+      var n = ops.nas || {};
+      var vmUp = firstVal(n.vmUp);
+      var uiUp = firstVal(n.uiUp);
+      var poolSize = firstVal(n.poolSize);
+      var poolAvail = firstVal(n.poolAvail);
+      var poolUsed = isNum(poolSize) && isNum(poolAvail) ? Math.max(0, poolSize - poolAvail) : null;
+      var poolPct = isNum(poolUsed) && isNum(poolSize) && poolSize > 0 ? (poolUsed / poolSize) * 100 : null;
+      var nfsErr = firstVal(n.nfsErr);
+      var nfsOps = firstVal(n.nfsOps);
+      var rx = firstVal(n.rx);
+      var tx = firstVal(n.tx);
+      var netTotal = (isNum(rx) || isNum(tx)) ? (isNum(rx) ? rx : 0) + (isNum(tx) ? tx : 0) : null;
+      var cpu = firstVal(n.cpu);
+      var memUsed = firstVal(n.memUsed);
+      var memSize = firstVal(n.memSize);
+      var memPct = isNum(memUsed) && isNum(memSize) && memSize > 0 ? (memUsed / memSize) * 100 : null;
+      var uptime = firstVal(n.uptime);
+      var certDays = firstVal(n.certDays);
+
+      var hasAny = vmUp != null || uiUp != null || isNum(poolSize);
+      var sev = SEV.OK, reasons = [];
+      if (!hasAny) { sev = SEV.STALE; reasons.push('no NAS metrics'); }
+      else {
+        if (vmUp === 0) { sev = SEV.CRIT; reasons.push('TrueNAS VM down'); }
+        if (uiUp === 0) { sev = SEV.CRIT; reasons.push('TrueNAS Web UI down'); }
+        if (isNum(nfsErr) && nfsErr > 0) { sev = SEV.CRIT; reasons.push('NFS mount error'); }
+        var capSev = sevFor('nasUsed', poolPct);
+        if (capSev > SEV.OK) { sev = Math.max(sev, capSev); reasons.push('tank/media ' + fmtPct(poolPct, 1)); }
+      }
+      var capSevVal = sevFor('nasUsed', poolPct);
+      var poolLabel = isNum(poolPct) ? fmtPct(poolPct, 1) + ' · ' + fmtBytes(poolAvail) + ' free' : 'n/a';
+
+      cards.push({
+        id: 'nas', title: 'TrueNAS (NAS)', order: 2, severity: sev,
+        summary: reasons.length ? reasons[0] : 'tank/media and NFS healthy',
+        metrics: [
+          { label: 'Web UI', value: uiUp == null ? 'n/a' : uiUp === 1 ? 'OK' : 'DOWN', sev: uiUp == null ? SEV.STALE : uiUp === 1 ? SEV.OK : SEV.CRIT },
+          { label: 'NFS', value: nfsErr == null ? 'n/a' : nfsErr === 0 ? 'OK' : 'ERROR', sev: nfsErr == null ? SEV.STALE : nfsErr === 0 ? SEV.OK : SEV.CRIT },
+          { label: 'NFS Ops', value: isNum(nfsOps) ? Math.round(nfsOps) + '/s' : 'n/a', sev: SEV.OK },
+          { label: 'Net I/O', value: fmtRate(netTotal), sev: SEV.OK },
+          { label: 'tank/media', value: poolLabel, sev: capSevVal, pct: poolPct, wide: true }
+        ],
+        detail: {
+          rows: [
+            { label: 'VM (qemu/300 on tower1)', value: vmUp == null ? 'n/a' : vmUp === 1 ? 'Running · up ' + fmtUptime(uptime) : 'DOWN', sev: vmUp === 0 ? SEV.CRIT : vmUp === 1 ? SEV.OK : SEV.STALE },
+            { label: 'Web UI (192.168.86.40:443)', value: uiUp == null ? 'n/a' : uiUp === 1 ? 'OK' + (isNum(certDays) ? ' · cert ' + fmtDays(certDays) : '') : 'DOWN', sev: uiUp === 0 ? SEV.CRIT : uiUp === 1 ? SEV.OK : SEV.STALE },
+            { label: 'Pool tank/media', value: isNum(poolSize) ? fmtBytes(poolUsed) + ' / ' + fmtBytes(poolSize) + ' (' + fmtPct(poolPct, 1) + ') · ' + fmtBytes(poolAvail) + ' free' : 'n/a', sev: capSevVal },
+            { label: 'NFSv4 mount health', value: nfsErr == null ? 'n/a' : nfsErr === 0 ? 'OK (0 errors)' : 'DEVICE ERROR', sev: nfsErr > 0 ? SEV.CRIT : nfsErr === 0 ? SEV.OK : SEV.STALE },
+            { label: 'NFSv4 request rate', value: isNum(nfsOps) ? nfsOps.toFixed(1) + ' ops/s' : 'n/a' },
+            { label: 'Network throughput', value: (isNum(rx) || isNum(tx)) ? '↓' + fmtRate(rx) + ' · ↑' + fmtRate(tx) : 'n/a' },
+            { label: 'VM CPU / RAM (ZFS ARC)', value: (isNum(cpu) ? fmtPct(cpu * 100, 1) : 'n/a') + ' CPU · ' + (isNum(memPct) ? fmtPct(memPct) + ' (' + fmtBytes(memUsed) + '/' + fmtBytes(memSize) + ')' : 'n/a') }
+          ],
+          note: 'Metrics from Proxmox (qemu/300), NFSv4 mounts (tank/media), and HTTPS probe (.40:443). ZFS warn >=80%, crit >=90%.'
+        }
       });
     })();
 

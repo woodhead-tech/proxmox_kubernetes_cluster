@@ -301,6 +301,21 @@ test('buildSubsystems evaluates Ceph, seed-aware Offsite Backups, Certs, Nest Wi
       deploysUnavail: [],
       dsUnavail: []
     },
+    nas: {
+      vmUp: [sample({}, 1)],
+      uiUp: [sample({}, 1)],
+      poolSize: [sample({}, 5.856e12)],
+      poolAvail: [sample({}, 1.682e12)],
+      nfsErr: [sample({}, 0)],
+      nfsOps: [sample({}, 26.2)],
+      rx: [sample({}, 1e4)],
+      tx: [sample({}, 7.3e5)],
+      cpu: [sample({}, 0.01)],
+      memUsed: [sample({}, 11.2e9)],
+      memSize: [sample({}, 17.2e9)],
+      uptime: [sample({}, 21800)],
+      certDays: [sample({}, 201)]
+    },
     offsite: [
       sample({ __name__: 'offsite_kit_last_success_timestamp' }, now - 3600 * 4),
       sample({ __name__: 'offsite_kit_failed_sources' }, 0),
@@ -339,11 +354,12 @@ test('buildSubsystems evaluates Ceph, seed-aware Offsite Backups, Certs, Nest Wi
     firingAlerts: []
   }, now);
 
-  assert.equal(cards.length, 7);
+  assert.equal(cards.length, 8);
   // Ceph has HEALTH_WARN so it sorts first
   assert.equal(cards[0].id, 'ceph');
   assert.equal(cards[0].severity, SEV.WARN);
   assert.equal(byCard(cards, 'k8s').severity, SEV.OK);
+  assert.equal(byCard(cards, 'nas').severity, SEV.OK);
   // Seed-aware PBS (last_success=0, progress 20m ago) must be OK, NOT critical
   const off = byCard(cards, 'offsite');
   assert.equal(off.severity, SEV.OK);
@@ -416,4 +432,27 @@ test('buildSubsystems flags Kubernetes NotReady nodes, high restarts, degraded D
   assert.match(k.summary, /1 node NotReady/);
   assert.ok(k.detail.rows.some((r) => r.label.includes('talos-ghost') && r.value === 'NotReady'));
   assert.ok(k.detail.rows.some((r) => r.label.includes('kube-proxy') && r.value === '1 unavailable'));
+});
+
+test('buildSubsystems flags TrueNAS pool >=80%/90% capacity, NFS device errors, and Web UI down', () => {
+  const now = 1797195000;
+  const warnCards = HB.buildSubsystems({
+    nas: {
+      vmUp: [sample({}, 1)], uiUp: [sample({}, 1)],
+      poolSize: [sample({}, 10e12)], poolAvail: [sample({}, 1.5e12)],
+      nfsErr: [sample({}, 0)], nfsOps: [sample({}, 10)]
+    }
+  }, now);
+  assert.equal(byCard(warnCards, 'nas').severity, SEV.WARN);
+  assert.match(byCard(warnCards, 'nas').summary, /85\.0%/);
+
+  const critCards = HB.buildSubsystems({
+    nas: {
+      vmUp: [sample({}, 1)], uiUp: [sample({}, 1)],
+      poolSize: [sample({}, 10e12)], poolAvail: [sample({}, 5e12)],
+      nfsErr: [sample({}, 1)]
+    }
+  }, now);
+  assert.equal(byCard(critCards, 'nas').severity, SEV.CRIT);
+  assert.match(byCard(critCards, 'nas').summary, /NFS mount error/);
 });
