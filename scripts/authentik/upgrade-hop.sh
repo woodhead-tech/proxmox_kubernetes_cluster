@@ -6,6 +6,9 @@ tag="$1"
 [ -n "$tag" ] || { echo "usage: hop.sh <tag>"; exit 2; }
 cd /opt/authentik || exit 2
 mkdir -p /root/patch-backups; chmod 700 /root/patch-backups
+# The dump holds the whole authentik database (users, tokens, hashed passwords): never create it world-readable, even for the
+# instant between the redirect creating the file and the chmod below.
+umask 077
 
 echo "[1] dump"
 docker exec authentik-postgres pg_dump -U authentik -Fc authentik > /root/patch-backups/authentik-before-$tag.dump || { echo "dump failed"; exit 11; }
