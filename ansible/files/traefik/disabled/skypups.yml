@@ -1,3 +1,4 @@
+# DISABLED 2026-12-13: skypups decommissioned (route removed from the live Traefik, DNS and AWS resources deleted). Kept for redeploy.
 # skypups.yml - Sky Pups Treats consulting demo redirect
 #
 # Engagement complete. Redirects skypups.woodhead.tech to the main consulting
