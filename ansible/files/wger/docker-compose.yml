@@ -1,0 +1,150 @@
+# wger (CT 231, 192.168.86.58) - captured from /opt/wger on 2026-12-13, images pinned by digest.
+# Layout on the host: /opt/wger/{docker-compose.yml,services/,config/}; config/prod.env holds the
+# secrets (NOT in git; template: config/prod.env.example). nginx publishes port 80.
+# The running wger image is a 2.7.0a2 master snapshot, not a release; do NOT bump to :latest
+# (now a 2.8.0-dev build). See docs/runbooks/wger-mealie-yarnl-capture.md.
+#
+# Please consult the `Deployment` section in the docs if you want to deploy
+# this. You *need* to keep this nginx service, even if you have your own,
+# otherwise the static files will not be served correctly! If you do remove
+# it, configure yours similarly to what's in config/nginx.conf
+# Also take a look at the "Static files" section in the .env file
+
+services:
+  web:
+    image: docker.io/wger/server:latest@sha256:f0460f3e7e2a4e8fecff37aebfaaacb2b2cc1d667115a40157dff9380df47012  # wger 2.7.0a2, master snapshot f03c1dd9 (2026-08-20), NOT a release
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    env_file:
+      - ./config/prod.env
+    volumes:
+      - static:/home/wger/static
+      - media:/home/wger/media
+    expose:
+      - 8000
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000"]
+      interval: 10s
+      timeout: 5s
+      start_period: 300s
+      retries: 5
+    restart: unless-stopped
+
+  powersync:
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  nginx:
+    image: docker.io/nginx:stable@sha256:46ccc48fbb1f5a43167f2ee2c279c122b96eec5d976e7f4e1e0780f59a51b4d6  # nginx 1.30.4
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+    depends_on:
+      - web
+      - powersync
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf
+      - static:/wger/static:ro
+      - media:/wger/media:ro
+    ports:
+      - "80:80"
+    healthcheck:
+      test: ["CMD", "service", "nginx", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  db:
+    shm_size: 256mb
+    environment:
+      - TZ=America/Los_Angeles
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: 5
+
+  cache:
+    volumes:
+      - redis-data:/data
+
+    # You probably want to limit the memory usage of the cache, otherwise it might
+    # hog all the available memory. Remove or change according to your needs.
+    #mem_limit: 5gb
+
+  celery_worker:
+    image: docker.io/wger/server:latest@sha256:f0460f3e7e2a4e8fecff37aebfaaacb2b2cc1d667115a40157dff9380df47012  # wger 2.7.0a2, master snapshot f03c1dd9 (2026-08-20), NOT a release
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+    command: /start-worker
+    env_file:
+      - ./config/prod.env
+    volumes:
+      - media:/home/wger/media
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "wger", "inspect", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  celery_beat:
+    image: docker.io/wger/server:latest@sha256:f0460f3e7e2a4e8fecff37aebfaaacb2b2cc1d667115a40157dff9380df47012  # wger 2.7.0a2, master snapshot f03c1dd9 (2026-08-20), NOT a release
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
+    command: /start-beat
+    volumes:
+      - celery-beat:/home/wger/beat/
+    env_file:
+      - ./config/prod.env
+    depends_on:
+      celery_worker:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  celery-beat:
+  redis-data:
+
+  # Heads up, if you remove these volumes and use folders directly you need to chown them
+  # to the UID and GID 1000 even if it doesn't exist on your system. Also, they should
+  # be readable by everyone.
+  #
+  # https://wger.readthedocs.io/en/latest/administration/errors.html#missing-static-files
+  media:
+  static:
+
+networks:
+  default:
+    name: wger_network
+
+include:
+  - path: ./services/postgres.yaml
+  - path: ./services/powersync.yaml
+  - path: ./services/redis.yaml

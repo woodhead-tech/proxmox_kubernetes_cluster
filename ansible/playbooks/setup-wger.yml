@@ -1,0 +1,95 @@
+# setup-wger.yml - Deploy wger (workout/fitness tracker) on CT 231 (192.168.86.58)
+#
+# Seven containers (web, celery worker/beat, nginx, powersync, redis, postgres) from
+# ansible/files/wger/. Images are pinned by digest in the compose files: the pinned wger image is a
+# 2.7.0a2 master snapshot, NOT a release, and `wger/server:latest` is now a 2.8.0-dev build, so
+# never replace the pin with :latest (see docs/runbooks/wger-mealie-yarnl-capture.md).
+# nginx publishes port 80 inside the CT; Traefik/Authentik routes already point there.
+#
+# Secrets: config/prod.env holds SECRET_KEY, JWT keys and DB passwords and is NOT in git. The
+# playbook only checks that it exists (template: files/wger/config/prod.env.example); it never
+# writes or overwrites it.
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup-wger.yml
+
+---
+- name: Deploy wger
+  hosts: wger
+  become: true
+  vars:
+    wger_dir: /opt/wger
+
+  tasks:
+    - name: Install dependencies
+      ansible.builtin.apt:
+        name: [ca-certificates, curl]
+        state: present
+        update_cache: true
+
+    - name: Install Docker
+      ansible.builtin.shell: |
+        curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    # Same layout as the compose include paths: services/ and config/ sit next to the compose file.
+    - name: Create wger directories
+      ansible.builtin.file:
+        path: "{{ wger_dir }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - ""
+        - services
+        - services/config-powersync
+        - config
+
+    - name: Deploy compose, service and config files
+      ansible.builtin.copy:
+        src: "../files/wger/{{ item }}"
+        dest: "{{ wger_dir }}/{{ item }}"
+        mode: "0644"
+      loop:
+        - docker-compose.yml
+        - services/postgres.yaml
+        - services/powersync.yaml
+        - services/redis.yaml
+        - services/config-powersync/powersync.yaml
+        - services/config-powersync/sync_rules.yaml
+        - config/nginx.conf
+        - config/redis.conf
+      notify: restart wger
+
+    - name: Check that the secret prod.env exists
+      ansible.builtin.stat:
+        path: "{{ wger_dir }}/config/prod.env"
+      register: wger_prod_env
+
+    - name: Fail early when prod.env is missing
+      ansible.builtin.fail:
+        msg: "{{ wger_dir }}/config/prod.env is missing: create it from files/wger/config/prod.env.example (mode 0600) with the real secrets"
+      when: not wger_prod_env.stat.exists
+
+    # Digests are pinned in the compose files, so `missing` pulls exactly those images.
+    - name: Start wger
+      community.docker.docker_compose_v2:
+        project_src: "{{ wger_dir }}"
+        state: present
+        pull: missing
+
+    # start_period of the web healthcheck is 300s, so allow generous retries.
+    - name: Verify wger answers through nginx on port 80
+      ansible.builtin.uri:
+        url: "http://localhost:80/api/v2/version/"
+        status_code: [200]
+      register: wger_health
+      retries: 30
+      delay: 10
+      until: wger_health.status == 200
+
+  handlers:
+    - name: restart wger
+      community.docker.docker_compose_v2:
+        project_src: "{{ wger_dir }}"
+        state: present

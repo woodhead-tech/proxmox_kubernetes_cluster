@@ -1,0 +1,63 @@
+# setup-mealie.yml - Deploy Mealie (recipe manager) on CT 232 (192.168.86.61)
+#
+# One container, SQLite in the Docker named volume mealie-data. The container listens on 9000 and
+# the compose file publishes it on port 80 of the CT (Traefik: recipes.woodhead.tech). The image
+# is pinned by digest in ansible/files/mealie/docker-compose.yml. No secrets.
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup-mealie.yml
+
+---
+- name: Deploy Mealie
+  hosts: mealie
+  become: true
+  vars:
+    mealie_dir: /opt/mealie
+
+  tasks:
+    - name: Install dependencies
+      ansible.builtin.apt:
+        name: [ca-certificates, curl]
+        state: present
+        update_cache: true
+
+    - name: Install Docker
+      ansible.builtin.shell: |
+        curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    - name: Create mealie directory
+      ansible.builtin.file:
+        path: "{{ mealie_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy docker-compose.yml
+      ansible.builtin.copy:
+        src: ../files/mealie/docker-compose.yml
+        dest: "{{ mealie_dir }}/docker-compose.yml"
+        mode: "0644"
+      notify: restart mealie
+
+    - name: Start Mealie
+      community.docker.docker_compose_v2:
+        project_src: "{{ mealie_dir }}"
+        state: present
+        pull: missing
+
+    # Host port 80 maps to container port 9000.
+    - name: Verify Mealie API answers
+      ansible.builtin.uri:
+        url: "http://localhost:80/api/app/about"
+        status_code: [200]
+      register: mealie_health
+      retries: 12
+      delay: 5
+      until: mealie_health.status == 200
+
+  handlers:
+    - name: restart mealie
+      community.docker.docker_compose_v2:
+        project_src: "{{ mealie_dir }}"
+        state: present
