@@ -12,9 +12,10 @@
   hosts: immich
   become: true
   tasks:
-    - name: Fail early if the secret config is missing (never created or overwritten here)
+    - name: Fail early if the secret config or settings are missing (never created or overwritten here)
       ansible.builtin.stat:
-        path: /etc/offsite-photos/rclone.conf
+        path: "/etc/offsite-photos/{{ item }}"
+      loop: [rclone.conf, env]
       register: photos_conf
       failed_when: not photos_conf.stat.exists
 
