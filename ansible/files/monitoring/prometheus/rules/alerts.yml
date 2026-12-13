@@ -705,3 +705,66 @@ groups:
           runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-kit.md#troubleshooting"
           summary: "Offsite kit is missing {{ $value }} source(s)"
           description: "The nightly kit uploaded but some sources failed; the *.FAILED.txt files inside the kit say which."
+
+      # Offsite PBS datastore push (CT 223). Uses last_progress_timestamp so multi-day seeds refresh per batch while
+      # real stalls or missed nightly runs still alert after 36h.
+      - alert: OffsitePbsStale
+        expr: time() - max(offsite_pbs_last_progress_timestamp) > 36 * 3600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+          summary: "Offsite PBS push has not progressed for {{ $value | humanizeDuration }}"
+          description: "No successful batch or clean run from offsite-pbs in CT 223 for over 36 hours. Check `journalctl -u offsite-pbs`."
+
+      - alert: OffsitePbsMetricMissing
+        expr: absent(offsite_pbs_last_progress_timestamp)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+          summary: "No offsite PBS push metric from CT 223"
+          description: "offsite_pbs_last_progress_timestamp is absent: check node-exporter and /var/lib/prometheus/node-exporter/offsite_pbs.prom on CT 223."
+
+      - alert: OffsitePbsBatchesFailing
+        expr: max(offsite_pbs_failed_batches) > 0
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+          summary: "Offsite PBS push had {{ $value }} failed batch(es)"
+          description: "One or more rclone batches failed in offsite-pbs (CT 223). Check `journalctl -u offsite-pbs` for S3 or network errors."
+
+      # Offsite Immich photo push (CT 230). Same last_progress_timestamp design as PBS push.
+      - alert: OffsitePhotosStale
+        expr: time() - max(offsite_photos_last_progress_timestamp) > 36 * 3600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+          summary: "Offsite photo push has not progressed for {{ $value | humanizeDuration }}"
+          description: "No successful batch or clean run from offsite-photos in CT 230 for over 36 hours. Check `journalctl -u offsite-photos`."
+
+      - alert: OffsitePhotosMetricMissing
+        expr: absent(offsite_photos_last_progress_timestamp)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+          summary: "No offsite photo push metric from CT 230"
+          description: "offsite_photos_last_progress_timestamp is absent: check node-exporter and /var/lib/prometheus/node-exporter/offsite_photos.prom on CT 230."
+
+      - alert: OffsitePhotosBatchesFailing
+        expr: max(offsite_photos_failed_batches) > 0
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+          summary: "Offsite photo push had {{ $value }} failed batch(es)"
+          description: "One or more rclone batches failed in offsite-photos (CT 230). Check `journalctl -u offsite-photos` for S3 or NFS errors."

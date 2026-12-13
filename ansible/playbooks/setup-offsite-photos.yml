@@ -19,10 +19,33 @@
       register: photos_conf
       failed_when: not photos_conf.stat.exists
 
-    - name: rclone
+    - name: rclone and node-exporter
       ansible.builtin.apt:
-        name: rclone
+        name:
+          - rclone
+          - prometheus-node-exporter
         state: present
+
+    - name: Ensure node-exporter textfile collector directory exists
+      ansible.builtin.file:
+        path: /var/lib/prometheus/node-exporter
+        state: directory
+        mode: "0755"
+
+    - name: Configure node-exporter textfile collector
+      ansible.builtin.copy:
+        dest: /etc/default/prometheus-node-exporter
+        mode: "0644"
+        content: |
+          # Managed by ansible (setup-offsite-photos.yml)
+          ARGS="--collector.textfile.directory=/var/lib/prometheus/node-exporter"
+      register: photos_ne_cfg
+
+    - name: Enable and start node-exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: "{{ 'restarted' if photos_ne_cfg.changed else 'started' }}"
 
     - name: Push script
       ansible.builtin.copy:

@@ -296,3 +296,99 @@ tests:
       - eval_time: 15m
         alertname: ThinPoolMetadataCritical
         exp_alerts: []
+
+  # Offsite PBS and photo pushes: stale (>36h since last progress), failed batches (>0 for 2h), and missing metric (2h).
+  # In promtool unit tests, time() starts at 0 and advances with eval_time; using negative/0 timestamps tests staleness cleanly.
+  - interval: 1m
+    input_series:
+      # Stale PBS: last progress was at t=0, evaluated at 37h (133200s > 129600s for >15m).
+      - series: 'offsite_pbs_last_progress_timestamp{instance="pbs"}'
+        values: '0x2300'
+      - series: 'offsite_pbs_failed_batches{instance="pbs"}'
+        values: '2x150'
+      # Fresh photos: last progress at t=133200, so at 37h age is 0s (must not fire).
+      - series: 'offsite_photos_last_progress_timestamp{instance="immich"}'
+        values: '133200x2300'
+      - series: 'offsite_photos_failed_batches{instance="immich"}'
+        values: '0x150'
+    alert_rule_test:
+      - eval_time: 37h
+        alertname: OffsitePbsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+              summary: "Offsite PBS push has not progressed for 1d 13h 0m 0s"
+              description: "No successful batch or clean run from offsite-pbs in CT 223 for over 36 hours. Check `journalctl -u offsite-pbs`."
+      - eval_time: 37h
+        alertname: OffsitePhotosStale
+        exp_alerts: []
+      - eval_time: 130m
+        alertname: OffsitePbsBatchesFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+              summary: "Offsite PBS push had 2 failed batch(es)"
+              description: "One or more rclone batches failed in offsite-pbs (CT 223). Check `journalctl -u offsite-pbs` for S3 or network errors."
+      - eval_time: 130m
+        alertname: OffsitePhotosBatchesFailing
+        exp_alerts: []
+      - eval_time: 130m
+        alertname: OffsitePbsMetricMissing
+        exp_alerts: []
+      - eval_time: 130m
+        alertname: OffsitePhotosMetricMissing
+        exp_alerts: []
+
+  # Opposite polarity: photos stale + failing, PBS metric missing completely.
+  - interval: 1m
+    input_series:
+      - series: 'offsite_photos_last_progress_timestamp{instance="immich"}'
+        values: '0x2300'
+      - series: 'offsite_photos_failed_batches{instance="immich"}'
+        values: '1x150'
+    alert_rule_test:
+      - eval_time: 37h
+        alertname: OffsitePhotosStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+              summary: "Offsite photo push has not progressed for 1d 13h 0m 0s"
+              description: "No successful batch or clean run from offsite-photos in CT 230 for over 36 hours. Check `journalctl -u offsite-photos`."
+      - eval_time: 130m
+        alertname: OffsitePhotosBatchesFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+              summary: "Offsite photo push had 1 failed batch(es)"
+              description: "One or more rclone batches failed in offsite-photos (CT 230). Check `journalctl -u offsite-photos` for S3 or NFS errors."
+      - eval_time: 130m
+        alertname: OffsitePbsMetricMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-pbs.md"
+              summary: "No offsite PBS push metric from CT 223"
+              description: "offsite_pbs_last_progress_timestamp is absent: check node-exporter and /var/lib/prometheus/node-exporter/offsite_pbs.prom on CT 223."
+
+  # Photos metric missing completely.
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 130m
+        alertname: OffsitePhotosMetricMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-photos.md"
+              summary: "No offsite photo push metric from CT 230"
+              description: "offsite_photos_last_progress_timestamp is absent: check node-exporter and /var/lib/prometheus/node-exporter/offsite_photos.prom on CT 230."

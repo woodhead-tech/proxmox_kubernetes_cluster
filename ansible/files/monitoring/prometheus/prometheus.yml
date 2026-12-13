@@ -83,6 +83,9 @@ scrape_configs:
       - targets: ["192.168.86.43:9100"]
         labels:
           instance: "vaultwarden"
+      - targets: ["192.168.86.49:9100"]
+        labels:
+          instance: "pbs"
       # DISABLED 2026-11-24: hermes moved to .52, which runs no node-exporter
       # - targets: ["192.168.86.45:9100"]
         # labels:
@@ -93,6 +96,9 @@ scrape_configs:
       - targets: ["192.168.86.51:9100"]
         labels:
           instance: "static-sites"
+      - targets: ["192.168.86.55:9100"]
+        labels:
+          instance: "immich"
       - targets: ["192.168.86.66:9100"]
         labels:
           instance: "netbox"
