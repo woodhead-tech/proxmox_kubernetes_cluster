@@ -1,0 +1,45 @@
+# setup-offsite-photos.yml - Encrypted, throttled offsite push of the Immich photo library (CT 230) to the S3 bucket
+#
+# Same generic job as the PBS push (offsite-push.sh): rclone crypt, copy-only, local ledger (the writer IAM user cannot
+# read), bandwidth timetable. Pushes originals (upload/), profile/, library/ and Immich's own daily DB dumps (backups/);
+# thumbs and encoded-video are regenerable and skipped. Read-only on the NFS mount: nothing here touches the mount.
+#
+# Prerequisite (secrets never in git): /etc/offsite-photos/rclone.conf (mode 600) with the S3 writer key and the
+# obscured crypt password/salt, plus /etc/offsite-photos/env (copy of files/offsite-photos/env.example).
+# Runbook: docs/runbooks/offsite-photos.md
+---
+- name: Deploy the Immich offsite photo push
+  hosts: immich
+  become: true
+  tasks:
+    - name: Fail early if the secret config is missing (never created or overwritten here)
+      ansible.builtin.stat:
+        path: /etc/offsite-photos/rclone.conf
+      register: photos_conf
+      failed_when: not photos_conf.stat.exists
+
+    - name: rclone
+      ansible.builtin.apt:
+        name: rclone
+        state: present
+
+    - name: Push script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-pbs/offsite-push.sh"
+        dest: /usr/local/sbin/offsite-push.sh
+        mode: "0755"
+
+    - name: Systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-photos/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [offsite-photos.service, offsite-photos.timer]
+      register: photos_units
+
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: offsite-photos.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ photos_units.changed }}"

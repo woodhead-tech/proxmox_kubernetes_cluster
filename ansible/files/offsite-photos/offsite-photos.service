@@ -1,0 +1,12 @@
+[Unit]
+Description=Offsite push of the Immich photo library (encrypted, throttled)
+After=network-online.target opt-immich-photos.mount
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/offsite-push.sh /etc/offsite-photos
+# Seed upload runs longer than a few hours at the capped rate; do not kill it.
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle
