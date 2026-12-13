@@ -10,3 +10,12 @@ services:
     image: mailcow/clamd:latest
     entrypoint: ["sleep", "infinity"]
     restart: "no"
+
+  # Unprivileged LXC cannot raise RLIMIT_NPROC above the per-uid ceiling
+  # (26027 on a 3 GiB LXC; was 30936 earlier). Cap dovecot below it so runc can set the limit (was 65535).
+  dovecot-mailcow:
+    ulimits:
+      nproc: 20000
+      nofile:
+        soft: 20000
+        hard: 40000
