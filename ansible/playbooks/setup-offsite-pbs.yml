@@ -1,0 +1,44 @@
+# setup-offsite-pbs.yml - Encrypted, throttled offsite push of the PBS datastore (CT 223) to the S3 bucket
+#
+# Runs inside the PBS container. rclone `copy` only (never deletes remotely), crypt remote (client-side encryption),
+# local ledger instead of remote listing (the writer IAM user cannot read). See docs/runbooks/offsite-pbs.md.
+#
+# Prerequisite (secrets are never in git): /etc/offsite-pbs/rclone.conf (mode 600) holding the S3 writer key and the
+# obscured crypt password/salt, and /etc/offsite-pbs/env (bandwidth timetable). Both are created once from Vaultwarden
+# items "AWS offsite writer (homelab-offsite-writer)" and "Offsite PBS rclone crypt (password + salt)".
+---
+- name: Deploy the PBS offsite push
+  hosts: pbs
+  become: true
+  tasks:
+    - name: Fail early if the secret config is missing (never created or overwritten here)
+      ansible.builtin.stat:
+        path: /etc/offsite-pbs/rclone.conf
+      register: pbs_conf
+      failed_when: not pbs_conf.stat.exists
+
+    - name: rclone
+      ansible.builtin.apt:
+        name: rclone
+        state: present
+
+    - name: Push script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-pbs/offsite-pbs.sh"
+        dest: /usr/local/sbin/offsite-pbs.sh
+        mode: "0755"
+
+    - name: Systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/offsite-pbs/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop: [offsite-pbs.service, offsite-pbs.timer]
+      register: pbs_units
+
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: offsite-pbs.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ pbs_units.changed }}"

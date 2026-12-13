@@ -1,0 +1,12 @@
+[Unit]
+Description=Offsite push of the PBS datastore (encrypted, throttled)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/offsite-pbs.sh
+# Seed uploads take more than a day at the capped rate; do not kill them.
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle
