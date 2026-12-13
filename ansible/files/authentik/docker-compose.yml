@@ -80,7 +80,12 @@ services:
       AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
       AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      # Client secret for the Proxmox OIDC provider declared in blueprints/proxmox.yaml (read with !Env there). Value lives in
+      # /opt/authentik/.env (never in git) and in Vaultwarden. Only the worker applies blueprints, so only the worker gets it.
+      PROXMOX_OIDC_CLIENT_SECRET: ${PROXMOX_OIDC_CLIENT_SECRET}
     volumes:
+      # Declarative provider/application definitions (git: ansible/files/authentik/blueprints/), applied automatically by the worker.
+      - /opt/authentik/blueprints:/blueprints/custom:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - /opt/authentik/data:/data
       - /opt/authentik/certs:/certs
