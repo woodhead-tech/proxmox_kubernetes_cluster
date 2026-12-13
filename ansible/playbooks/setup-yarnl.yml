@@ -1,0 +1,78 @@
+# setup-yarnl.yml - Deploy Yarnl (crochet/knitting pattern tracker) on CT 233 (192.168.86.62)
+#
+# Containers yarnl + yarnl-db (postgres 16), images pinned by digest in
+# ansible/files/yarnl/docker-compose.yml. The app publishes port 80 -> 3000.
+# Data: /opt/yarnl/users (bind mount) and the yarnl-postgres-data volume.
+#
+# Secrets: /opt/yarnl/.env (POSTGRES_*, ADMIN_*, TZ) is NOT in git. The playbook only checks it
+# exists (template: files/yarnl/env.example) and never overwrites it.
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup-yarnl.yml
+
+---
+- name: Deploy Yarnl
+  hosts: yarnl
+  become: true
+  vars:
+    yarnl_dir: /opt/yarnl
+
+  tasks:
+    - name: Install dependencies
+      ansible.builtin.apt:
+        name: [ca-certificates, curl]
+        state: present
+        update_cache: true
+
+    - name: Install Docker
+      ansible.builtin.shell: |
+        curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    - name: Create yarnl directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ yarnl_dir }}"
+        - "{{ yarnl_dir }}/users"
+
+    - name: Deploy docker-compose.yml
+      ansible.builtin.copy:
+        src: ../files/yarnl/docker-compose.yml
+        dest: "{{ yarnl_dir }}/docker-compose.yml"
+        mode: "0644"
+      notify: restart yarnl
+
+    - name: Check that the secret .env exists
+      ansible.builtin.stat:
+        path: "{{ yarnl_dir }}/.env"
+      register: yarnl_env
+
+    - name: Fail early when .env is missing
+      ansible.builtin.fail:
+        msg: "{{ yarnl_dir }}/.env is missing: create it from files/yarnl/env.example (mode 0600) with the real secrets"
+      when: not yarnl_env.stat.exists
+
+    - name: Start Yarnl
+      community.docker.docker_compose_v2:
+        project_src: "{{ yarnl_dir }}"
+        state: present
+        pull: missing
+
+    - name: Verify Yarnl answers on port 80
+      ansible.builtin.uri:
+        url: "http://localhost:80/"
+        status_code: [200, 301, 302]
+      register: yarnl_health
+      retries: 12
+      delay: 5
+      until: yarnl_health.status in [200, 301, 302]
+
+  handlers:
+    - name: restart yarnl
+      community.docker.docker_compose_v2:
+        project_src: "{{ yarnl_dir }}"
+        state: present

@@ -1,0 +1,45 @@
+# yarnl (CT 233, 192.168.86.62) - captured from /opt/yarnl on 2026-12-13, images pinned by digest.
+# Secrets come from /opt/yarnl/.env (POSTGRES_*, ADMIN_*, TZ; NOT in git, template: env.example).
+# The app publishes port 80 -> 3000. Data: ./users and the yarnl-postgres-data volume.
+services:
+  postgres:
+    container_name: yarnl-db
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6  # postgres 16 (alpine, built 2026-12-08)
+    volumes:
+      - yarnl-postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-yarnl}
+      - POSTGRES_USER=${POSTGRES_USER:-yarnl}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-yarnl}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yarnl}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  yarnl:
+    container_name: yarnl
+    image: titandrive/yarnl:latest@sha256:884ed90b3458cd9ff117296f95a6f749ec3697fd490cfce98224324516f7e505  # yarnl 0.11.6
+    restart: unless-stopped
+    ports:
+      - "80:3000"
+    volumes:
+      - ./users:/app/users
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-yarnl}
+      - POSTGRES_USER=${POSTGRES_USER:-yarnl}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-yarnl}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - TZ=${TZ:-America/Los_Angeles}
+      - SECURE_COOKIES=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  yarnl-postgres-data:
+    driver: local
