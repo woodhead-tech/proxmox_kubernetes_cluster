@@ -4,16 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Host Board</title>
+  <title>Homelab Ops</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <h1>Host Board</h1>
-    <div id="summary" class="chips" aria-live="polite"></div>
-    <div id="alerts" class="alerts" aria-live="polite"></div>
+    <div class="top-row">
+      <h1>Homelab Ops</h1>
+      <div id="summary" class="chips" aria-live="polite"></div>
+      <div id="alerts" class="alerts" aria-live="polite"></div>
+      <nav class="quick-links" aria-label="External tools">
+        <a href="https://grafana.woodhead.tech" target="_blank" rel="noopener noreferrer">Grafana</a>
+        <a href="https://proxmox.woodhead.tech" target="_blank" rel="noopener noreferrer">Proxmox</a>
+        <a id="wallToggle" href="?wall=1">Wall</a>
+      </nav>
+    </div>
     <div class="controls">
-      <input id="filter" type="search" placeholder="Filter hosts" aria-label="Filter hosts" autocomplete="off">
+      <div class="tabs" role="tablist" aria-label="Dashboard view">
+        <button type="button" class="tab active" role="tab" aria-selected="true" data-view="all">All</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="overview">Subsystems</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="services">Services</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="hosts">Instances</button>
+      </div>
+      <input id="filter" type="search" placeholder="Filter all..." aria-label="Filter hosts, services, and subsystems" autocomplete="off">
       <label class="check"><input id="problemsOnly" type="checkbox"> Problems only</label>
       <button id="pause" type="button" aria-pressed="false">Pause</button>
       <span id="updated" class="muted" aria-live="off"></span>
@@ -21,9 +34,9 @@
   </header>
 
   <div id="banner" class="banner" role="status" hidden></div>
-  <main id="board" aria-label="Hosts"></main>
+  <main id="board" aria-label="Operations dashboard"></main>
 
-  <aside id="detail" class="detail" hidden aria-label="Host detail">
+  <aside id="detail" class="detail" hidden aria-label="Detail view">
     <div class="detail-head">
       <h2 id="detailTitle"></h2>
       <span id="detailSub" class="muted"></span>

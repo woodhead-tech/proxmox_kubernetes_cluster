@@ -175,12 +175,11 @@ scrape_configs:
   # (see k8s/base/monitoring/)
 
   # kube-state-metrics: pod status, deployment health, node conditions
-  # DISABLED 2026-11-24: NodePort .101:30080 down 3d+, nothing deployed
-  # - job_name: "kube-state-metrics"
-    # static_configs:
-      # - targets: ["192.168.86.101:30080"]
-        # labels:
-          # cluster: "talos-proxmox"
+  - job_name: "kube-state-metrics"
+    static_configs:
+      - targets: ["192.168.86.101:30080"]
+        labels:
+          cluster: "talos-proxmox"
 
   # K8s node exporters (DaemonSet, hostNetwork mode)
   # - job_name: "k8s-nodes"
