@@ -1,34 +1,25 @@
 ---
 sidebar_position: 4
-title: Plex & Jellyfin
+title: Plex
 ---
 
-# Plex & Jellyfin
+# Plex Media Server
 
-Plex: LXC 203 | `192.168.86.23` | Port 32400
-Jellyfin: LXC 204 | `192.168.86.24` | Port 8096
+LXC 203 (`tower1`) | `192.168.86.23` | Port `32400` | [plex.woodhead.tech](https://plex.woodhead.tech)
 
-Both share the TrueNAS NFS media library and Intel iGPU for hardware transcoding.
+:::note Jellyfin Retired
+Jellyfin (LXC 204, `192.168.86.24`) was decommissioned. Plex is the sole active media server.
+:::
 
-## Deploy
-
-```bash
-make plex
-make jellyfin
-```
-
-## iGPU Passthrough
-
-Both LXCs mount `/dev/dri` from the Proxmox host for Intel Quick Sync / VAAPI transcoding. They must run on the same node that has the iGPU.
-
-- Plex: Settings > Transcoder > Enable hardware transcoding (Plex Pass required)
-- Jellyfin: Dashboard > Playback > Transcoding > VAAPI, `/dev/dri/renderD128`
-
-## NFS Media
+## Deploy & Upgrade
 
 ```bash
-cd ansible && ansible-playbook playbooks/setup-plex.yml \
-  --extra-vars "nfs_server=192.168.86.40 nfs_share=/mnt/pool/media"
+make plex           # Initial setup / config
+make upgrade-plex   # Upgrade Plex to latest version (checks plex.tv API)
 ```
 
-Libraries: `/media/movies`, `/media/tv`, `/media/music`
+## iGPU Passthrough & NFS Media
+
+- Mounts `/dev/dri` from `tower1` for Intel Quick Sync hardware transcoding.
+- Bind-mounts TrueNAS NFSv4.2 `/mnt/truenas-media` -> `/media` (`/media/movies`, `/media/tv`, `/media/music`).
+- Follow the TrueNAS NFS hands-off rule: do not stop/reboot LXC 203 or unmount `/mnt/truenas-media` before TrueNAS maintenance.

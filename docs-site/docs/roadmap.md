@@ -5,113 +5,49 @@ title: Roadmap
 
 # Roadmap
 
-Implementation priority and planned services for the homelab.
+Implementation status and planned upgrades for the `woodhead.tech` homelab.
 
 ## Status
 
-| # | Service | Status |
+| # | Service / Milestone | Status |
 |---|---|---|
-| 1 | NAS (TrueNAS Scale) | DONE |
-| 2 | Proxmox Backups | DONE |
-| 3 | ARR Stack | DONE |
-| 4 | Plex / Jellyfin | DONE |
-| 5 | Home Assistant | DONE |
-| 6 | Authentik SSO | DONE |
-| 7 | WireGuard VPN | DONE |
-| 8 | Resource Balancing | DONE |
-| 9 | Piboard Dashboard | DONE |
-| 10 | Klipper 3D Printing | IN PROGRESS |
-| 11 | Talos K8s Cluster | DONE |
-| 12 | SDR Scanner | DONE |
-| 13 | Dexcom Glucose Monitoring | IN PROGRESS |
-| 14 | Docusaurus Docs Site | DONE |
-| 15 | Resume Site | DONE |
-| 16 | Landing Page (woodhead.tech) | DONE |
-| 17 | NUT UPS Monitoring | DONE |
-| 18 | NAS Migration: Ceph → Dedicated Hardware | PLANNED |
+| 1 | TrueNAS Scale 24.10.2.4 NAS (VM 300 on `tower1`) | DONE |
+| 2 | PBS 3.4.9-2 Nightly Backups (`pbs-tc3`, 5 staggered `vzdump` jobs) | DONE |
+| 3 | ARR Stack (12 digest-pinned apps + Gluetun VPN, SABnzbd 40 MiB/s cap) | DONE |
+| 4 | Plex Media Server (iGPU passthrough; Jellyfin retired) | DONE |
+| 5 | Home Assistant OS (VM 301 on `pve1`) | DONE |
+| 6 | Authentik 2026.11.0 SSO + Proxmox VE Default OIDC Realm | DONE |
+| 7 | WireGuard VPN (`wg0` remote + `wg1` ShopStack hub) | DONE |
+| 8 | 4-Node Rebalance (`zotac` retired; `waaagh` & `netbox` moved to `tower1`) | DONE |
+| 9 | Piboard Dashboard & 3D Printers (Klipper + Elegoo CC2) | DONE |
+| 10 | Talos v1.12.12 / Kubernetes v1.35.12 Cluster (3 nodes, MetalLB) | DONE |
+| 11 | Static Sites LXC 228 (`.51`: `docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`) | DONE |
+| 12 | Vaultwarden 1.37.5 Secrets Vault (`vault.woodhead.tech`, TLS `:443`) | DONE |
+| 13 | Monitoring Hardening, Host Board (`hosts.woodhead.tech`) & healthchecks.io Heartbeats | DONE |
+| 14 | Mailcow Email Server (`mail.woodhead.tech`) & Kanboard (`tasks.woodhead.tech`) | DONE |
+| 15 | Personal Apps (Mealie, wger, Yarnl, Waaagh, Immich, draw.io, NetBox, Hermes) | DONE |
+| 16 | Full Stack Patching (PVE 9.3.1, Corosync 3.2.0, Ceph 19.2.7, Traefik v3.8.2, digest pinning) | DONE |
+| 17 | Secondary DNS (`netsvc1` `.207`) & DHCP IP Conflict Fix (Kanboard #286, #290) | PLANNED |
+| 18 | Offsite Backups | PLANNED |
+| 19 | Dedicated 2.5G/10G Storage Backplane & VLAN Segmentation (Project Popeye) | PLANNED |
 
-## IP Address Plan
+## Active IP Summary
 
-| IP | Service | Type | VM ID |
-|---|---|---|---|
-| 192.168.86.1 | Gateway (Nest WiFi) | Router | -- |
-| 192.168.86.29-31 | Proxmox nodes | Host | -- |
-| 192.168.86.130 | tower1 (Proxmox node 4) | Host | -- |
-| 192.168.86.147 | zotac (Proxmox node 5) | Host | -- |
-| 192.168.86.20 | Traefik | LXC | 200 |
-| 192.168.86.21 | Recipe site | LXC | 201 |
-| 192.168.86.22 | ARR stack | LXC | 202 |
-| 192.168.86.23 | Plex | LXC | 203 |
-| 192.168.86.24 | Jellyfin | LXC | 204 |
-| 192.168.86.25 | Monitoring | LXC | 205 |
-| 192.168.86.26 | OpenClaw | LXC | 206 |
-| 192.168.86.28 | Authelia | LXC | 207 |
-| 192.168.86.32 | SDR Scanner | LXC | 210 |
-| 192.168.86.39 | WireGuard VPN | LXC | 208 |
-| 192.168.86.40 | TrueNAS | VM | 300 |
-| 192.168.86.41 | Home Assistant | VM | 301 |
-| 192.168.86.131 | Piboard dashboard | Pi | -- |
-| 192.168.86.136 | Klipper Ender 5 Pro | Pi | -- |
-| 192.168.86.138 | Klipper Ender 3 | Pi | -- |
-| 192.168.86.100 | K8s API VIP | VIP | -- |
-| 192.168.86.101 | K8s control plane | VM | 400 |
-| 192.168.86.111-113 | K8s workers | VM | 410-412 |
-| 192.168.86.150-199 | MetalLB pool | K8s | -- |
+See [Architecture](/architecture) or NetBox (`https://netbox.woodhead.tech`) for the full live IP table.
 
-## Deployed Services
+- **Proxmox nodes (4):** `pve1` `.29`, `pve2` `.30`, `pve3` `.31`, `tower1` `.130`
+- **Core / Security:** Traefik `.20`, Authentik `.28`, DNS `.35`, Step-CA `.36`, WireGuard `.39`, Vaultwarden `.43`, PBS `.49`
+- **Media / Storage:** ARR `.22`, Plex `.23`, TrueNAS `.40`
+- **Observability:** Monitoring + Host Board `.25`
+- **Apps:** Kanboard `.33`, Mailcow `.34`, Static Sites `.51`, Hermes `.52`, draw.io `.53`, Immich `.55`, wger `.58`, PXE `.59`, Mealie `.61`, Yarnl `.62`, Waaagh `.63`, Photos `.65`, NetBox `.66`
+- **Smart Home / Standalone:** Home Assistant `.41`, Elegoo CC2 `.54`, Piboard `.131`, Klipper `.136`/`.138`
+- **Talos K8s:** VIP `.100`, CP `.101`, Workers `.111`/`.112`, MetalLB `.150–.199`
 
-### Docusaurus Docs Site
+## Planned Upgrades
 
-- **Domain:** `docs.woodhead.tech`
-- **Type:** Docker container on monitoring LXC (port 8081)
-- **Stack:** Docusaurus 3.x static build -> nginx
-
-### Resume / Portfolio Site
-
-- **Domain:** `resume.woodhead.tech`
-- **Type:** Docker container on monitoring LXC (port 8082)
-- **Stack:** Hugo static build -> nginx
-
-### Landing Page
-
-- **Domain:** `woodhead.tech` (root domain)
-- **Type:** Docker container on monitoring LXC (port 8083)
-- **Stack:** Static HTML service link tree -> nginx
-
-### NUT UPS Monitoring
-
-- **Type:** Docker containers on monitoring LXC (ports 9199, 9198)
-- **Stack:** NUT exporter -> Prometheus -> Grafana
-- **UPS units:** thinkcentre3 (192.168.86.31), tower1 (192.168.86.130), and zotac (192.168.86.147)
-
-## Planned Services
-
-### Dexcom Glucose Monitoring
-
-- **Status:** Code built, blocked on credentials
-- **Stack:** Python exporter -> Prometheus -> Grafana dashboard
-- **Alerts:** Twilio SMS + Home Assistant Alexa + Discord
-
-### NAS Migration: Ceph → Dedicated Hardware
-
-- **Status:** PLANNED
-- **Why:** TrueNAS runs as a VM with its data pool on a Ceph RBD. Mixed SSD+HDD OSDs cause
-  Ceph slow ops under heavy write load (SABnzbd), which stalls TrueNAS NFS and freezes all
-  media services. Dedicated bare-metal NAS eliminates the Ceph layer.
-- **Hardware shortlisted:** HP ProLiant MicroServer Gen10+ (2x 8TB IronWolf, ZFS mirror)
-- **Interim mitigations applied:** NFS threads raised to 16, SABnzbd capped at 50 MB/s
-- **Full plan:** See `docs/ROADMAP.md` — hardware parts lists for 3 options + 5-phase migration
-
----
-
-### VLAN Segmentation (Deferred)
-
-Requires replacing Google Nest WiFi with VLAN-aware APs.
-
-| VLAN | Subnet | Purpose |
-|---|---|---|
-| 1 | 192.168.86.0/24 | Management |
-| 10 | 10.0.10.0/24 | Trusted LAN |
-| 20 | 10.0.20.0/24 | Servers |
-| 30 | 10.0.30.0/24 | IoT |
-| 40 | 10.0.40.0/24 | Guest WiFi |
+- **Offsite Backups:** Automated encrypted off-prem replication for PBS backups and critical data.
+- **Secondary DNS (`netsvc1`, `.207`):** Redundant internal DNS + NTP host (Kanboard #286).
+- **Network Upgrade Roadmap (Project Popeye):**
+  1. Quick wins: Living Room MoCA -> 5-port switch -> Nest 2; mini-UPS for ONT + Nest 1.
+  2. Dedicated 2.5GbE/10GbE storage backplane (`10.10.10.0/24`) for Ceph + Corosync + TrueNAS NFS + PBS.
+  3. Rack 1 firewall (OPNsense) + 802.1Q VLANs on Dell X1026 + wired APs.

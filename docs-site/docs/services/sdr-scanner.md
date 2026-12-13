@@ -5,6 +5,10 @@ title: SDR Scanner
 
 # SDR Scanner
 
+:::caution Decommissioned / Disabled
+SDR Scanner (LXC 210, `192.168.86.32`) is disabled in `service_groups.yml` and not currently running in the cluster. Documentation is retained for reference.
+:::
+
 LXC 210 | `192.168.86.32` | Port 3000 | `scanner.woodhead.tech`
 
 Decodes Snohomish County SNO911 P25 Phase II trunked radio using an RTL-SDR V4 USB dongle.

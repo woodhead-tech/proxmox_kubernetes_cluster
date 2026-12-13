@@ -16,10 +16,10 @@ Collect these before starting a from-scratch deploy. Each is consumed by its `ma
 | `VAULTWARDEN_ADMIN_TOKEN` | `make vaultwarden` | Admin token for Vaultwarden web vault |
 | `SMTP_USER` | `make vaultwarden`, `make mailserver` | SMTP username for outbound email |
 | `SMTP_PASSWORD` | `make vaultwarden`, `make mailserver` | SMTP password |
-| `BW_SESSION` | `make certs-push`, `make certs-pull` | Bitwarden session token — run: `export BW_SESSION=$(bw unlock --raw)` |
+| `BW_SESSION` | `make monitoring`, `make watchdog`, `make ddns`, `make certs-push`, `make certs-pull` | Bitwarden session token — run: `export BW_SESSION=$(bw unlock --raw)` (reads Discord webhooks, healthchecks.io heartbeat URLs, and K8s certs from Vaultwarden) |
 | `CLUSTER_VIP` | `make bootstrap`, `make recover-k8s` | K8s API VIP — `192.168.86.100` |
 | `CONTROLPLANE_IPS` | `make bootstrap`, `make recover-k8s` | Control plane IPs — `192.168.86.101` |
-| `WORKER_IPS` | `make bootstrap`, `make recover-k8s` | Worker IPs — `192.168.86.111,192.168.86.112,192.168.86.113` |
+| `WORKER_IPS` | `make bootstrap`, `make recover-k8s` | Worker IPs — `192.168.86.111,192.168.86.112` |
 
 > `make certs-push` / `make certs-pull` require the vaultwarden LXC to be running at `192.168.86.43`.
 
@@ -48,7 +48,7 @@ brew install httpd  # Provides htpasswd
 
 ### 0.1 Install Proxmox VE
 
-1. Download Proxmox VE 8.x ISO from https://www.proxmox.com/en/downloads
+1. Download Proxmox VE 9.x ISO from https://www.proxmox.com/en/downloads (cluster currently runs PVE 9.3.1 / Ceph Squid 19.2.7)
 2. Flash to USB with `dd` or Balena Etcher
 3. Install on each node (2-3 nodes)
 4. Set static IPs during install:
@@ -233,21 +233,7 @@ make plan
 make apply
 ```
 
-This creates:
-- 1 TrueNAS NAS VM (ID 300)
-- 1 Home Assistant VM (ID 301)
-- 1 control plane VM (ID 400)
-- 2 worker VMs (IDs 410, 411)
-- 1 Traefik LXC (ID 200)
-- 1 Recipe site LXC (ID 201)
-- 1 ARR stack LXC (ID 202)
-- 1 Plex LXC (ID 203)
-- 1 Jellyfin LXC (ID 204)
-- 1 Monitoring LXC (ID 205)
-- 1 OpenClaw LXC (ID 206)
-- 1 Authelia LXC (ID 207)
-- 1 WireGuard LXC (ID 208)
-- 1 Libby Alert LXC (ID 209)
+This creates the configured VMs and LXC containers (see `terraform/` and `docs/ARCHITECTURE.md` for the active VMID/IP table; legacy services `recipe-site`, `jellyfin`, `openclaw`, and `libby-alert` have been retired, and `authelia` LXC 207 runs **Authentik**).
 
 Or create infrastructure piecemeal:
 ```bash
@@ -299,33 +285,14 @@ curl https://recipes.woodhead.tech
 
 ---
 
-## Phase 4: Recipe Site
+## Phase 4: Recipe Site (Retired -> Mealie)
 
-### 4.1 Deploy
+> **Retired 2026-08-20:** The custom `recipe-site` LXC (201, `.21`) was decommissioned and replaced by **Mealie** (LXC 232, `192.168.86.61`, `recipes.woodhead.tech`), **wger** (LXC 231, `.58`), and **Yarnl** (LXC 233, `.62`), all behind Authentik SSO (`ansible/files/traefik/dynamic/{mealie,wger,yarnl}.yml`).
 
+Verify Mealie:
 ```bash
-make recipe-site
+curl -sI https://recipes.woodhead.tech   # expect 302 redirect to auth.woodhead.tech
 ```
-
-This copies and runs the install script from `~/WORKSPACE/recipes/site/deploy/install-recipe-site.sh` inside the LXC.
-
-### 4.2 Verify
-
-```bash
-# Direct access (internal)
-curl http://192.168.86.21:80
-
-# Via Traefik (external)
-curl https://recipes.woodhead.tech
-```
-
-### 4.3 Configure GitHub Webhook
-
-In the recipes repo on GitHub (Settings > Webhooks > Add webhook):
-1. Payload URL: `https://recipes.woodhead.tech/webhook`
-2. Content type: `application/json`
-3. Secret: SSH into the LXC and get it: `cat /opt/recipe-site/.webhook-secret`
-4. Events: Just the push event
 
 ---
 
@@ -759,12 +726,13 @@ bootstrapping K8s (it requires kube-state-metrics data to be useful).
 
 ### 10.7 Traefik Routes
 
-Monitoring routes are pre-configured in `ansible/files/traefik/dynamic/monitoring.yml`:
-- `grafana.woodhead.tech` -> :3000 (open)
-- `prometheus.woodhead.tech` -> :9090 (behind Authelia 2FA)
-- `alertmanager.woodhead.tech` -> :9093 (behind Authelia 2FA)
+Monitoring routes are pre-configured in `ansible/files/traefik/dynamic/monitoring.yml` and `hostboard.yml`:
+- `grafana.woodhead.tech` -> `:3000` (behind Authentik SSO)
+- `prometheus.woodhead.tech` -> `:9090` (behind Authentik SSO)
+- `alertmanager.woodhead.tech` -> `:9093` (behind Authentik SSO)
+- `hosts.woodhead.tech` -> `:8090` (Host Board standalone dashboard, behind Authentik SSO)
 
-These are deployed automatically by `make traefik`. No uncommenting needed.
+Deploy hypervisor exporters (`make hypervisor-exporter`) and watchdog (`make watchdog`) after the main stack (`make monitoring`, which reads Discord webhook and healthchecks.io heartbeat URLs from Vaultwarden via `BW_SESSION`). Alertmanager posts directly to Discord (`alertmind` was decommissioned 2026-12-11). See `docs/runbooks/alerts.md` and `docs/runbooks/hostboard.md`.
 
 ### 10.8 Deploy K8s Exporters (Optional)
 
@@ -900,31 +868,30 @@ curl -I https://scanner.woodhead.tech
 
 ## Phase 11: Authentik Identity Provider
 
+Authentik (currently **2026.11.0**, LXC 207 at `192.168.86.28`) replaced the originally planned Authelia. It runs PostgreSQL 16 + Authentik server + worker (Redis was removed in 2025.10; local storage lives under `/opt/authentik/data:/data`).
+
 ### 11.1 Deploy
 
 ```bash
 make authentik
 ```
 
-This installs Docker, generates cryptographic secrets (JWT, session, storage encryption),
-hashes the admin password with argon2id, and starts Authelia.
+This deploys `/opt/authentik/docker-compose.yml` and declarative blueprints under `/opt/authentik/blueprints/` (including `proxmox.yaml` for Proxmox VE OpenID Connect SSO; `PROXMOX_OIDC_CLIENT_SECRET` lives in `/opt/authentik/.env` and Vaultwarden).
 
 ### 11.2 Configure
 
-1. Access at `http://192.168.86.28:9000`
-2. Log in with `admin account created during initial setup
-3. Register a TOTP device (Authy, Google Authenticator, etc.)
+1. Access at `https://auth.woodhead.tech` (internal `http://192.168.86.28:9000`)
+2. Configure the `woodhead-forward-auth` proxy provider in `forward_domain` mode for `woodhead.tech`
+3. For Proxmox VE native OIDC SSO (default realm `authentik`), see `docs/runbooks/proxmox-authentik-sso.md`
+4. For sequential version upgrades, see `docs/runbooks/authentik-upgrade.md`
 
 ### 11.3 Protect Services
 
-Authelia acts as a forwardAuth middleware for Traefik. Services with
-`middlewares: [authelia@file]` in their Traefik dynamic config require
-authentication before access. Prometheus and Alertmanager are protected by default.
+Authentik acts as a `forwardAuth` middleware for Traefik (`ansible/files/traefik/dynamic/authentik.yml`). Any route with `middlewares: [authentik@file]` requires Authentik authentication before proxying.
 
 ### 11.4 Enable Traefik Route
 
-The route at `ansible/files/traefik/dynamic/authelia.yml` (`auth.woodhead.tech`)
-is already active. Redeploy Traefik if needed:
+The route at `ansible/files/traefik/dynamic/authentik.yml` (`auth.woodhead.tech` + `/outpost.goauthentik.io/`) is active. Redeploy Traefik if needed:
 ```bash
 make traefik
 ```
@@ -1216,10 +1183,9 @@ for i in $(seq 1 254); do (nc -z -w 1 192.168.86.$i 50000 2>/dev/null && echo "1
 ```
 Apply config to the DHCP IP with `--insecure`, then immediately flip the Proxmox boot order back to `scsi0` before the node reboots from disk.
 
-### Recipe site not reachable
-- Check service: `ssh root@192.168.86.21 "systemctl status recipe-site"`
-- Check nginx: `ssh root@192.168.86.21 "systemctl status nginx"`
-- Check Traefik route: `curl -I https://recipes.woodhead.tech`
+### Mealie (`recipes.woodhead.tech`) not reachable
+- Check containers: `ssh -i ~/.ssh/id_ansible root@192.168.86.61 "docker ps"`
+- Check Traefik route: `curl -sI https://recipes.woodhead.tech` (expect 302 to `auth.woodhead.tech`)
 
 ### SSH refused on a new Debian 12.12 LXC (IPv6-only binding)
 Debian 12.12 uses systemd socket activation (`ssh.socket`) which binds sshd to `:::22` (IPv6) only.
@@ -1240,7 +1206,7 @@ Or trigger the hookscript by rebooting the LXC (if hookscript is attached):
 pct reboot <vmid>
 ```
 
-The Ansible playbooks for affected LXCs (libby-alert, authelia) include this fix as the first task,
+The Ansible playbooks for affected LXCs include this fix as the first task,
 so re-running the playbook also resolves it.
 
 ### Stale ARP entry causing TCP connection refusals
@@ -1285,76 +1251,48 @@ takes 10–13 minutes to open due to Ceph I/O during kernel module loading.
 **Fix — automated:**
 ```bash
 make check-iso                              # confirm ISO version matches talconfig.yaml
-make rejoin-worker NODE_IP=192.168.86.113   # wipe, restart, wait, apply-config
+make rejoin-worker NODE_IP=192.168.86.112   # wipe, restart, wait, apply-config (example: worker-1 on pve3)
 ```
 
-**Fix — manual steps the automation performs:**
+**Fix — manual steps the automation performs (example: VM 411 on `pve3` / `192.168.86.31`):**
 ```bash
 # 1. Stop the VM
-ssh -i ~/.ssh/id_ansible root@192.168.86.147 'qm stop 412'
+ssh -i ~/.ssh/id_ansible root@192.168.86.31 'qm stop 411'
 
-# 2. Wipe the first 10 MiB of the Ceph disk (clears partition table / bootloader)
-ssh -i ~/.ssh/id_ansible root@192.168.86.147 '
-  DEV=$(rbd --conf /etc/pve/ceph.conf --keyring /etc/pve/priv/ceph.client.admin.keyring \
-        --id admin device map thinkCentreCeph/vm-412-disk-0)
-  dd if=/dev/zero of=$DEV bs=1M count=10 status=progress
-  rbd --conf /etc/pve/ceph.conf --keyring /etc/pve/priv/ceph.client.admin.keyring \
-      --id admin device unmap $DEV
-'
+# 2. Wipe the first 10 MiB of the VM disk if on Ceph (clears partition table / bootloader)
+# (Verify disk storage first via `qm config 411 | grep scsi0`)
 
-# 3. Start the VM and find its DHCP IP (it won't be .113 yet)
-ssh -i ~/.ssh/id_ansible root@192.168.86.147 'qm start 412'
-# Watch the ARP table until IPv4 appears:
-ssh -i ~/.ssh/id_ansible root@192.168.86.147 \
-  'watch -n5 "ip neigh show dev vmbr0 | grep bc:24:11:d8:4b:15"'
+# 3. Start the VM and find its DHCP IP
+ssh -i ~/.ssh/id_ansible root@192.168.86.31 'qm start 411'
+make find-talos-nodes
 
 # 4. Wait for port 50000 to open (can take ~10 min), then apply config
 until nc -z -w 3 <DHCP_IP> 50000; do sleep 10; done
 talosctl apply-config --insecure --nodes <DHCP_IP> \
-  --file talos/_out/worker-2.yaml
+  --file talos/_out/worker-1.yaml
 
-# 5. Node installs Talos v1.9.0 to disk, reboots, comes up at .113
+# 5. Node installs Talos to disk, reboots, comes up at .112
 watch -n5 kubectl --kubeconfig talos/_out/kubeconfig get nodes -o wide
 ```
 
 **After rejoin, verify:**
 ```bash
 kubectl --kubeconfig talos/_out/kubeconfig get nodes -o wide
-# Expect: all 4 nodes (1 control-plane + 3 workers) showing Ready
+# Expect: all 3 nodes (1 control-plane + 2 workers) showing Ready (Talos v1.12.12 / K8s v1.35.12)
 
 talosctl --talosconfig talos/_out/talosconfig health
 ```
 
-**ISO mismatch note:** The node may boot a newer Talos ISO (e.g. v1.12.5) than the
-cluster (v1.9.0). This is harmless — the machine config contains
-`installer: ghcr.io/siderolabs/installer:v1.9.0`, so the node self-installs the correct
-version on first apply-config. `make check-iso` will warn you about the mismatch upfront.
+**ISO mismatch note:** If a node boots a different Talos ISO than `talos/talconfig.yaml`, the machine config's `installer` image controls what gets installed to disk. `make check-iso` will warn you about any mismatch upfront. See also `docs/runbooks/talos-k8s-upgrade.md`.
 
 ---
 
-### Authelia showing Bad Gateway
-Authelia v4.38 removed the `authelia healthcheck` CLI and deprecated the `AUTHELIA_JWT_SECRET_FILE`
-environment variable.
-
-Health check fix (in `ansible/files/authelia/docker-compose.yml`):
-```yaml
-# Old (broken in v4.38+):
-test: ["CMD", "authelia", "healthcheck"]
-
-# New:
-test: ["CMD-SHELL", "wget -q --spider http://localhost:9091/api/health || exit 1"]
-```
-
-JWT secret env var rename:
-```yaml
-# Old (deprecated, logs warning):
-AUTHELIA_JWT_SECRET_FILE=/secrets/jwt
-
-# New:
-AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE=/secrets/jwt
-```
-
-After fixing, redeploy: `make authentik`
+### Authentik / SSO outage (all protected routes returning 000 or 502)
+- Check whether **all** `authentik@file` routes fail while public sites (`docs`, `help`) return 200.
+- Verify Traefik (`.20`) can reach Authentik (`.28:9000`):
+  `ssh -i ~/.ssh/id_ansible root@192.168.86.20 'curl -s -o /dev/null -w "%{http_code}\n" http://192.168.86.28:9000/outpost.goauthentik.io/ping'` (expect `204`).
+- If unreachable from `.20` only, flush stale ARP on `.20` (see `docs/runbooks/stale-arp-traefik-sso-outage.md`).
+- If Authentik containers are unhealthy on `.28`, check `docker compose -f /opt/authentik/docker-compose.yml ps` and `logs`. For upgrade issues, see `docs/runbooks/authentik-upgrade.md`.
 
 ---
 

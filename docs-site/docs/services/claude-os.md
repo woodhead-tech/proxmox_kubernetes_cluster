@@ -5,6 +5,10 @@ title: Claude OS
 
 # Claude OS
 
+:::caution Decommissioned
+Claude OS (LXC 215, `192.168.86.37`) is no longer running in the cluster. Documentation is retained for reference.
+:::
+
 LXC 215 | `192.168.86.37` | Port 8051 (API), 5173 (Frontend) | [claude-os.woodhead.tech](https://claude-os.woodhead.tech)
 
 AI memory and knowledge system for Claude Code. Provides an MCP server that persists session context, task history, and project knowledge across Claude Code sessions via a FastAPI backend and Redis-backed RQ workers.

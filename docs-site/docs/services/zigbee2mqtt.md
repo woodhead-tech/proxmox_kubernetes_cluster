@@ -5,7 +5,11 @@ title: Zigbee2MQTT
 
 # Zigbee2MQTT
 
-LXC 214 | `192.168.86.36` | Port 8080 (Web UI), 1883 (MQTT) | on zotac
+:::caution Decommissioned (`zotac` retired 2026-06-10)
+Zigbee2MQTT (LXC 214) ran on `zotac` (`192.168.86.147`), which was decommissioned on 2026-06-10. Documentation and Ansible/Compose files are retained for future re-homing.
+:::
+
+LXC 214 | `192.168.86.44` (historical `.36`) | Port 8080 (Web UI), 1883 (MQTT) | formerly on zotac
 
 Zigbee USB dongle bridge that translates Zigbee protocol messages to MQTT topics. Enables Zigbee sensors and devices (temperature, motion, contact sensors, smart plugs) to integrate with Home Assistant via a shared Mosquitto broker.
 

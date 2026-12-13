@@ -309,39 +309,48 @@ from syssec-docs at work.
 
 ## IP Address Plan
 
-Keeping track of allocated IPs to avoid conflicts:
+Authoritative current IP allocation lives in `docs/ARCHITECTURE.md` and NetBox (`https://netbox.woodhead.tech`, seeded from `ansible/inventory/hosts.yml`). Active summary as of 2026-12-13:
 
-| IP            | Service              | Type | VM ID |
-|---------------|----------------------|------|-------|
-| 192.168.86.1      | Gateway (Nest WiFi)  | Router | --  |
-| 192.168.86.29-31  | Proxmox nodes (thinkcentre1–3) | Host | --    |
-| 192.168.86.130    | tower1 (Proxmox node)  | Host | --    |
-| 192.168.86.147    | zotac (Proxmox node)   | Host | --    |
-| 192.168.86.20     | Traefik              | LXC  | 200   |
-| 192.168.86.21     | Recipe site          | LXC  | 201   |
-| 192.168.86.22     | ARR stack            | LXC  | 202   |
-| 192.168.86.23     | Plex                 | LXC  | 203   |
-| 192.168.86.24     | Jellyfin             | LXC  | 204   |
-| 192.168.86.25     | Monitoring           | LXC  | 205   |
-| 192.168.86.26     | OpenClaw             | LXC  | 206   |
-| 192.168.86.28     | Authentik            | LXC  | 207   |
-| 192.168.86.32     | SDR Scanner          | LXC  | 210   |
-| 192.168.86.33     | Kanboard             | LXC  | 211   |
-| 192.168.86.34     | Mailcow email        | LXC  | 212   |
-| 192.168.86.36     | step-ca SSH CA       | LXC  | 222   |
-| 192.168.86.50     | PXE boot server      | LXC  | 213   |
-| 192.168.86.37     | Claude OS            | LXC  | 215   |
-| 192.168.86.38     | pwnagotchi (decommissioned 2026-12-11) | LXC  | 216   |
-| 192.168.86.39     | WireGuard VPN        | LXC  | 208   |
-| 192.168.86.40     | TrueNAS              | VM   | 300   |
-| 192.168.86.41     | Home Assistant       | VM   | 301   |
-| 192.168.86.131    | Piboard dashboard    | Pi   | --    |
-| 192.168.86.138    | Klipper Ender 3      | Pi   | --    |
-| 192.168.86.136    | Klipper Ender 5 Pro  | Pi   | --    |
-| 192.168.86.100    | K8s API VIP          | VIP  | --    |
-| 192.168.86.101    | K8s control plane    | VM   | 400   |
-| 192.168.86.111-112| K8s workers          | VM   | 410+  |
-| 192.168.86.150-199| MetalLB pool         | K8s  | --    |
+| IP | Service | Type | VM ID | Status |
+|----|---------|------|-------|--------|
+| 192.168.86.1 | Gateway (Nest WiFi Pro) | Router | -- | Active |
+| 192.168.86.29–31 | Proxmox nodes (`pve1–3` / thinkcentre1–3) | Host | -- | Active (PVE 9.3.1, Ceph 19.2.7) |
+| 192.168.86.130 | `tower1` (Proxmox node, 32 GB) | Host | -- | Active (PVE 9.3.1) |
+| 192.168.86.20 | Traefik v3.8.2 | LXC | 200 | Active |
+| 192.168.86.22 | ARR stack (12 containers + Gluetun) | LXC | 202 | Active |
+| 192.168.86.23 | Plex Media Server (iGPU) | LXC | 203 | Active |
+| 192.168.86.25 | Monitoring + Host Board + booth + netmap | LXC | 205 | Active |
+| 192.168.86.28 | Authentik 2026.11.0 SSO | LXC | 207 | Active |
+| 192.168.86.33 | Kanboard (`tasks.woodhead.tech`) | LXC | 211 | Active |
+| 192.168.86.34 | Mailcow email (`mail.woodhead.tech`) | LXC | 212 | Active |
+| 192.168.86.35 | DNS (`dnsmasq`, split-horizon) | LXC | 221 | Active |
+| 192.168.86.36 | step-ca SSH CA | LXC | 222 | Active |
+| 192.168.86.39 | WireGuard VPN (`wg0` + `wg1`) | LXC | 208 | Active |
+| 192.168.86.40 | TrueNAS Scale 24.10.2.4 | VM | 300 | Active |
+| 192.168.86.41 | Home Assistant OS | VM | 301 | Active |
+| 192.168.86.43 | Vaultwarden 1.37.5 (TLS `:443`) | LXC | 226 | Active |
+| 192.168.86.49 | PBS 3.4.9-2 (`pbs-tc3`) | LXC | 223 | Active |
+| 192.168.86.51 | Static Sites (`docs`/`resume`/`lab`/`homelab`/`consulting`/`help`/`v2mom`) | LXC | 228 | Active |
+| 192.168.86.52 | Hermes | LXC | 224 | Active |
+| 192.168.86.53 | draw.io 32.8.3 | LXC | 229 | Active |
+| 192.168.86.54 | Elegoo Centauri Carbon 2 (`cc2.woodhead.tech`) | Device | -- | Active |
+| 192.168.86.55 | Immich | LXC | 230 | Active |
+| 192.168.86.58 | wger | LXC | 231 | Active |
+| 192.168.86.59 | PXE boot server | LXC | 213 | Active |
+| 192.168.86.61 | Mealie (`recipes.woodhead.tech`) | LXC | 232 | Active |
+| 192.168.86.62 | Yarnl | LXC | 233 | Active |
+| 192.168.86.63 | Waaagh | LXC | 234 | Active |
+| 192.168.86.65 | Photos | LXC | 218 | Active |
+| 192.168.86.66 | NetBox 4.7 DCIM/IPAM | LXC | 235 | Active |
+| 192.168.86.100 | K8s API VIP | VIP | -- | Active |
+| 192.168.86.101 | K8s control plane (Talos v1.12.12 / K8s v1.35.12) | VM | 400 | Active |
+| 192.168.86.111–112 | K8s workers (pve2, pve3) | VM | 410–411 | Active |
+| 192.168.86.131 | Piboard dashboard | Pi | -- | Standalone |
+| 192.168.86.136 / .138 | Klipper Ender 5 Pro / Ender 3 | Pi | -- | Standalone (offline) |
+| 192.168.86.150–199 | MetalLB pool | K8s | -- | Active |
+| 192.168.86.207 | `netsvc1` (Secondary DNS + NTP) | Planned | -- | Backlog (Kanboard #286) |
+
+*Retired IPs: `.21` (recipe-site), `.24` (jellyfin), `.26` (openclaw), `.27` (libby-alert), `.32` (sdr-scanner), `.37` (claude-os), `.38` (pwnagotchi stopped), `.42` (ollama), `.44` (zigbee2mqtt), `.46` (tv-kiosk), `.113` (worker-2), `.147` (zotac).*
 
 ---
 
@@ -830,31 +839,31 @@ This exposes `GET /api/prometheus` on HA (port 8123). Add a Prometheus scrape jo
 
 ## Implementation Priority
 
-1. **NAS** -- DONE (TrueNAS Scale 24.04, ZFS pool `tank` on 2TB Ceph RBD, NFS shares for media/backups/isos)
-2. **Proxmox Backups** -- DONE (truenas-backups NFS storage added, nightly 02:00 snapshot job, 7-day retention)
-3. **ARR stack** -- DONE (LXC with Docker Compose, NFS via Proxmox host bind-mount; gluetun WireGuard VPN killswitch for SABnzbd via PrivadoVPN)
-4. **Plex / Jellyfin** -- DONE (LXCs with iGPU passthrough, NFS via Proxmox host bind-mount)
-5. **Home Assistant** -- DONE (HAOS VM at 192.168.86.41, trusted_proxies configured, home.woodhead.tech via Traefik)
-6. **Authentik SSO** -- DONE (deployed at auth.woodhead.tech; admins + media-users groups; access policy restricts admin services; Google OAuth source configured)
-7. **WireGuard VPN** -- DONE (LXC, UDP 51820, split tunnel to LAN)
-8. **Resource Balancing** -- DONE (tower1 added, Talos VMs redistributed across nodes)
+1. **NAS** -- DONE (TrueNAS Scale 24.10.2.4 on tower1 VM 300, ZFS pool, NFSv4.2 media shares)
+2. **Proxmox Backups** -- DONE (PBS `pbs-tc3` on CT 223 `pve3`, 5 staggered nightly `vzdump` jobs; offsite backup plan drafted)
+3. **ARR stack** -- DONE (LXC 202 with 12 digest-pinned containers + Gluetun WireGuard VPN; SABnzbd capped at 40 MiB/s)
+4. **Plex** -- DONE (LXC 203 on tower1 with iGPU passthrough; Jellyfin 204 retired)
+5. **Home Assistant** -- DONE (HAOS VM 301 on pve1 at 192.168.86.41, `home.woodhead.tech`)
+6. **Authentik SSO + Proxmox OIDC** -- DONE (Authentik 2026.11.0 on LXC 207; domain-wide forwardAuth + Proxmox VE default OIDC realm `authentik`)
+7. **WireGuard VPN** -- DONE (LXC 208, UDP 51820 `wg0` + ShopStack `wg1`)
+8. **Resource Balancing** -- DONE (tower1 added; zotac decommissioned 2026-06-10; `waaagh` 234 & `netbox` 235 moved to tower1 2026-12-12)
 9. **Piboard Dashboard** -- DONE (Raspberry Pi 3B + Waveshare 5" HDMI, Go + SSE + Prometheus)
-10. **Klipper 3D Printing** -- DONE (Ender 5 Pro at ender5.woodhead.tech, Ender 3 at ender3.woodhead.tech; both Pi 3B running MainsailOS, routed via Traefik)
-11. **Talos K8s Cluster** -- DONE (3-node cluster bootstrapped: CP at 192.168.86.143, workers at .144/.145; Flannel CNI; namespaces: ingress-system, apps, monitoring; configs in talos/_out/)
-12. **SDR Scanner** -- DONE (LXC 210 on thinkcentre2, Trunk Recorder + rdio-scanner, RTL-SDR V4 USB passthrough, SNO911 P25 Phase II, scanner.woodhead.tech)
-13. **Dexcom Glucose Monitoring** -- IN PROGRESS (Python exporter -> Prometheus -> Grafana dashboard; Alertmanager routes to Twilio SMS + Home Assistant Alexa; needs Dexcom Share credentials + Twilio account)
-14. **Docusaurus Docs Site** -- DONE (docs.woodhead.tech; deployed on monitoring LXC; Traefik route + Authentik SSO)
-15. **Resume Site** -- DONE (resume.woodhead.tech; Hugo static site deployed on monitoring LXC)
-16. **Libby-Alert Glucose Graph** -- SHELVED (libby-alert decommissioned 2026-12-10) (Chart.js glucose chart on libby.woodhead.tech; queries Prometheus for 3h of dexcom_glucose_value; blocked on Dexcom creds)
-17. **Kanboard / ClawBot** -- DONE (tasks.woodhead.tech; Kanboard on LXC 211, ClawBot agent polls via JSON-RPC, Discord notifications with PR links, woodhead-tech GitHub account for PRs)
-18. **UPS Monitoring Dashboard** -- DONE (Grafana dashboard + alert rules for NUT UPS metrics; 3 exporters scraping tc3/tower1/zotac; battery charge, load, runtime, voltage, status per UPS)
-19. **Email Server** -- DONE (mail.woodhead.tech; Mailcow on LXC 212, Mailgun SMTP relay for outbound, inbound via port forwards, mailboxes: brandon@, clawbot@, clawbot-0@, alerts@)
-20. **Zigbee2MQTT** -- DONE (LXC 214 on zotac at 192.168.86.36; SONOFF Zigbee Dongle Lite via USB passthrough; Zigbee2MQTT 2.10.1 + Mosquitto on :1883; HA connects via MQTT integration at 192.168.86.36:1883)
-21. **pwnagotchi** -- DECOMMISSIONED 2026-12-11 (was DONE; LXC 216 on thinkcentre3 at 192.168.86.38; TP-Link TL-WN722N v2 RTL8188EUS USB WiFi in monitor mode via lxc.net.1.type=phys; bettercap + pwngrid + pwnagotchi Python AI; pwnagotchi.woodhead.tech)
-22. **Legitimate SSL Certs** -- PLANNED (replace self-signed/wildcard certs with proper Let's Encrypt certs per service; evaluate cert-manager in K8s or Traefik ACME for LXC services; ensure all subdomains have valid TLS)
-23. **Piboard Touchscreen** -- PLANNED (verify XPT2046 SPI touch on Waveshare 5" display; add `--touch-events=enabled` to Chromium kiosk flags; calibrate if needed)
-24. **Grafana Cloud Paging** -- READY TO DEPLOY (grafana.net account created, API key stored in scripts/secrets/grafana.env; route critical alerts through grafana.net on-call; Grafana Agent on monitoring LXC ships metrics to cloud)
-25. **Gutgrinda Enclosure in Grafana** -- PLANNED (enable HA Prometheus integration, scrape from monitoring LXC, Grafana dashboard for temp/humidity/plug states)
+10. **Klipper 3D Printing + Elegoo CC2** -- DONE (`ender5`/`ender3.woodhead.tech` currently offline; `cc2.woodhead.tech` active)
+11. **Talos K8s Cluster** -- DONE (3-node cluster upgraded 2026-12-12 to Talos v1.12.12 / K8s v1.35.12: VIP `.100`, CP `.101`, workers `.111`/`.112`; MetalLB `.150–.199`)
+12. **SDR Scanner** -- RETIRED (LXC 210 disabled/decommissioned)
+13. **Dexcom Glucose Monitoring** -- IN PROGRESS (exporter + dashboard built; blocked on Dexcom Share creds)
+14. **Static Sites LXC** -- DONE (moved off monitoring LXC to LXC 228 `.51`: `docs`, `resume`, `lab`, `homelab`, `consulting`, `help`, `v2mom`)
+15. **Vaultwarden** -- DONE (LXC 226 `.43`, TLS `:443`, backs `BW_SESSION` secrets & K8s cert backups)
+16. **Libby-Alert** -- DECOMMISSIONED 2026-12-10 (PBS `ct/209` retained)
+17. **Kanboard / Hermes** -- DONE (`tasks.woodhead.tech` LXC 211; `hermes.woodhead.tech` LXC 224)
+18. **Monitoring Hardening, Host Board & Heartbeats** -- DONE (Prometheus v3.17.0, Grafana 13.4.0, Alertmanager v0.35.1 -> Discord direct, 3 healthchecks.io dead-man's switches, hypervisor node-exporter + thin-pool metrics, Host Board at `hosts.woodhead.tech`; `alertmind` decommissioned 2026-12-11)
+19. **Email Server** -- DONE (`mail.woodhead.tech`; Mailcow 2026-11b on LXC 212, Mailgun SMTP relay)
+20. **Personal Apps (Mealie, wger, Yarnl, Waaagh, Immich, draw.io, NetBox)** -- DONE (LXCs 229–235; mealie/wger/yarnl compose stacks captured and digest-pinned in git)
+21. **Wildcard TLS Certs (Traefik v3.8.2)** -- DONE (Cloudflare DNS-01 wildcard `*.woodhead.tech`, Traefik upgraded to v3.8.2 on 2026-12-12)
+22. **Full Stack Patching (PVE 9.3.1 / Corosync 3.2.0 / Ceph 19.2.7 / LXCs / Digest Pinning)** -- DONE 2026-12-12/13 (follow-up tracks: Immich v3 VectorChord migration, PBS 4 / TrueNAS 25.x)
+23. **Secondary DNS (`netsvc1` `.207`) & DHCP IP Conflicts** -- PLANNED (Kanboard #286, #290)
+24. **Offsite Backups** -- IN PROGRESS (AWS S3 bucket + IAM module in `terraform/offsite-backup/`, not yet applied)
+25. **Network Segmentation / 2.5G-10G Storage Backplane (Project Popeye)** -- PLANNED (Tab 3 of `docs/diagrams/home-network-wiring-template.drawio`)
 
 ---
 

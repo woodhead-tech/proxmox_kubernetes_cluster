@@ -16,11 +16,13 @@ Now Proxmox has a real OpenID realm `authentik`; `root@pam` and `monitoring@pve`
 pveum realm add authentik --type openid \
   --issuer-url https://auth.woodhead.tech/application/o/proxmox/ \
   --client-id proxmox --client-key "<secret from Vaultwarden>" \
-  --username-claim username --autocreate 1 --comment "Authentik SSO"
+  --username-claim username --autocreate 1 --default 1 --comment "Authentik SSO"
+pveum user add akadmin@authentik --email bwoodwar@gmail.com
+pveum acl modify / --users akadmin@authentik --roles Administrator
 pveum user add bwoodwar@authentik --email bwoodwar@gmail.com
 pveum acl modify / --users bwoodwar@authentik --roles Administrator
 ```
-The issuer must match the discovery document exactly (trailing slash included). The realm was deliberately NOT made the default, so the normal login screen still opens on `pam`. Choose the realm **authentik** in the login dialog.
+The issuer must match the discovery document exactly (trailing slash included). On 2026-12-13 `authentik` was set as the **default** realm (`pveum realm modify authentik --default 1`) so the login dialog opens directly on Authentik SSO (`root@pam` remains selectable via the realm dropdown). `akadmin@authentik` (the account used for Authentik logins) and `bwoodwar@authentik` both have the `Administrator` role on `/`.
 Users are created as `<authentik username>@authentik`; auto-created users have no permissions until you grant a role (`pveum user add ...` first, then `pveum acl modify`).
 
 ## Verification that was done
