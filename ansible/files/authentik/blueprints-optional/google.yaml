@@ -1,0 +1,39 @@
+# Authentik blueprint: "Sign in with Google" login source (OPTIONAL, not applied automatically).
+# Copy to /opt/authentik/blueprints/ on the Authentik LXC only after the Google OAuth client exists and its id/secret are in
+# /opt/authentik/.env (see docs/runbooks/authentik-google-login.md). Only the worker applies blueprints.
+#
+# Who may sign in (the allowlist): ONLY people who already have an Authentik user whose email equals their Google email
+# (user_matching_mode email_link). There is NO enrollment flow, so a Google account without a matching Authentik user cannot
+# create an account and is refused. Local password login stays available (break-glass user: akadmin).
+version: 1
+metadata:
+  name: Google login source
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_sources_oauth.oauthsource
+    id: google
+    identifiers:
+      slug: google
+    attrs:
+      name: Google
+      enabled: true
+      provider_type: google
+      # Never in git: supplied through the worker's environment (docker-compose.yml reads them from /opt/authentik/.env).
+      consumer_key: !Env GOOGLE_OAUTH_CLIENT_ID
+      consumer_secret: !Env GOOGLE_OAUTH_CLIENT_SECRET
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
+      # Deliberately unset: no self-service account creation from Google.
+      enrollment_flow: null
+      user_matching_mode: email_link
+      user_path_template: goauthentik.io/sources/%(slug)s
+      policy_engine_mode: any
+
+  # Show the Google button on the normal login page (the default identification stage has no sources attached today).
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      sources:
+        - !KeyOf google
+      show_source_labels: true

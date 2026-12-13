@@ -83,6 +83,9 @@ services:
       # Client secret for the Proxmox OIDC provider declared in blueprints/proxmox.yaml (read with !Env there). Value lives in
       # /opt/authentik/.env (never in git) and in Vaultwarden. Only the worker applies blueprints, so only the worker gets it.
       PROXMOX_OIDC_CLIENT_SECRET: ${PROXMOX_OIDC_CLIENT_SECRET}
+      # Google login source (blueprints-optional/google.yaml, copied in only when enabled). Empty defaults keep the stack starting without them.
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
     volumes:
       # Declarative provider/application definitions (git: ansible/files/authentik/blueprints/), applied automatically by the worker.
       - /opt/authentik/blueprints:/blueprints/custom:ro
