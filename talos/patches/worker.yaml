@@ -22,6 +22,19 @@ machine:
     image: ghcr.io/siderolabs/installer:${TALOS_VERSION}
     wipe: false
 
+  # Encrypt STATE and EPHEMERAL with LUKS2 using deterministic nodeID key (VMs have no vTPM; Kanboard #297).
+  systemDiskEncryption:
+    state:
+      provider: luks2
+      keys:
+        - nodeID: {}
+          slot: 0
+    ephemeral:
+      provider: luks2
+      keys:
+        - nodeID: {}
+          slot: 0
+
   # Kubelet configuration
   kubelet:
     extraArgs:
