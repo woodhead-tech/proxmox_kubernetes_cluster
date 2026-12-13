@@ -287,6 +287,20 @@ test('buildSubsystems evaluates Ceph, seed-aware Offsite Backups, Certs, Nest Wi
       usedBytes: [sample({}, 220e9)],
       totalBytes: [sample({}, 2024e9)]
     },
+    k8s: {
+      apiUp: [sample({}, 1)],
+      nodesInfo: [
+        sample({ node: 'talos-cp', internal_ip: '192.168.86.101', kubelet_version: 'v1.35.12', os_image: 'Talos (v1.12.12)' }, 1),
+        sample({ node: 'talos-w0', internal_ip: '192.168.86.111', kubelet_version: 'v1.35.12', os_image: 'Talos (v1.12.12)' }, 1)
+      ],
+      nodesReady: [sample({ node: 'talos-cp' }, 1), sample({ node: 'talos-w0' }, 1)],
+      podsPhase: [sample({ phase: 'Running' }, 18), sample({ phase: 'Succeeded' }, 2)],
+      podsNotReady: [],
+      restarts1h: [sample({}, 0)],
+      restartsTotal: [],
+      deploysUnavail: [],
+      dsUnavail: []
+    },
     offsite: [
       sample({ __name__: 'offsite_kit_last_success_timestamp' }, now - 3600 * 4),
       sample({ __name__: 'offsite_kit_failed_sources' }, 0),
@@ -325,10 +339,11 @@ test('buildSubsystems evaluates Ceph, seed-aware Offsite Backups, Certs, Nest Wi
     firingAlerts: []
   }, now);
 
-  assert.equal(cards.length, 6);
+  assert.equal(cards.length, 7);
   // Ceph has HEALTH_WARN so it sorts first
   assert.equal(cards[0].id, 'ceph');
   assert.equal(cards[0].severity, SEV.WARN);
+  assert.equal(byCard(cards, 'k8s').severity, SEV.OK);
   // Seed-aware PBS (last_success=0, progress 20m ago) must be OK, NOT critical
   const off = byCard(cards, 'offsite');
   assert.equal(off.severity, SEV.OK);
@@ -376,4 +391,29 @@ test('buildSubsystems flags UPS on-battery/low-battery, WAN down, LAN loop, and 
   assert.equal(byCard(cards, 'network').severity, SEV.CRIT);
   assert.equal(byCard(cards, 'ups').severity, SEV.CRIT);
   assert.equal(byCard(cards, 'scrapes').severity, SEV.CRIT);
+});
+
+test('buildSubsystems flags Kubernetes NotReady nodes, high restarts, degraded DaemonSets, and API down', () => {
+  const now = 1797195000;
+  const cards = HB.buildSubsystems({
+    k8s: {
+      apiUp: [sample({}, 1)],
+      nodesInfo: [
+        sample({ node: 'talos-cp', internal_ip: '192.168.86.101', kubelet_version: 'v1.35.12', os_image: 'Talos (v1.12.12)' }, 1),
+        sample({ node: 'talos-ghost', internal_ip: '192.168.86.101', kubelet_version: 'v1.35.12', os_image: 'Talos (v1.12.12)' }, 1)
+      ],
+      nodesReady: [sample({ node: 'talos-cp' }, 1), sample({ node: 'talos-ghost' }, 0)],
+      podsPhase: [sample({ phase: 'Running' }, 20)],
+      podsNotReady: [],
+      restarts1h: [sample({}, 8)],
+      restartsTotal: [sample({ namespace: 'kube-system', pod: 'kube-scheduler' }, 14)],
+      deploysUnavail: [],
+      dsUnavail: [sample({ namespace: 'kube-system', daemonset: 'kube-proxy' }, 1)]
+    }
+  }, now);
+  const k = byCard(cards, 'k8s');
+  assert.equal(k.severity, SEV.CRIT);
+  assert.match(k.summary, /1 node NotReady/);
+  assert.ok(k.detail.rows.some((r) => r.label.includes('talos-ghost') && r.value === 'NotReady'));
+  assert.ok(k.detail.rows.some((r) => r.label.includes('kube-proxy') && r.value === '1 unavailable'));
 });

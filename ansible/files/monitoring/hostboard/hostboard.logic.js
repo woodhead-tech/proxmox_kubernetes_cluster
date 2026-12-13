@@ -65,7 +65,7 @@
     'http://192.168.86.23:32400/web/index.html': 'Plex',
     'http://192.168.86.25:3000': 'Grafana',
     'http://192.168.86.33:8000': 'Kanboard',
-    '192.168.86.35': 'dnsmasq DNS (.35)',
+    '192.168.86.35': 'dnsmasq (.35)',
     'https://192.168.86.36:9000/health': 'step-ca',
     'https://192.168.86.40:443': 'TrueNAS',
     'http://192.168.86.41:8123': 'Home Assistant',
@@ -513,7 +513,7 @@
 
       var healthTxt = !isNum(health) ? 'n/a' : health === 0 ? 'HEALTH_OK' : health === 1 ? 'HEALTH_WARN' : 'HEALTH_ERR';
       var healthShort = !isNum(health) ? 'n/a' : health === 0 ? 'OK' : health === 1 ? 'WARN' : 'ERR';
-      var pgTxt = isNum(pgTotal) ? (isNum(pgClean) ? pgClean : '?') + '/' + pgTotal + ' clean' : 'n/a';
+      var pgTxt = isNum(pgTotal) ? (isNum(pgClean) ? pgClean : '?') + '/' + pgTotal : 'n/a';
       var osdTxt = osdTotal > 0 ? osdUp + '/' + osdTotal + ' up' : 'n/a';
       var detailRows = [
         { label: 'Cluster health', value: healthTxt, sev: !isNum(health) ? SEV.STALE : health >= 2 ? SEV.CRIT : health >= 1 ? SEV.WARN : SEV.OK },
@@ -536,6 +536,135 @@
           { label: 'Capacity', value: isNum(usedPct) ? fmtPct(usedPct, 1) + ' (' + fmtBytes(usedBytes) + ')' : 'n/a', sev: capSev, pct: usedPct, wide: true }
         ],
         detail: { rows: detailRows, note: 'Ceph Squid 19.2.7 (3 OSDs, size=3 min_size=2)' }
+      });
+    })();
+
+    // 1b. Kubernetes (Talos)
+    (function () {
+      var k = ops.k8s || {};
+      var apiUp = firstVal(k.apiUp);
+      var readyMap = {};
+      (k.nodesReady || []).forEach(function (r) {
+        var name = r.metric && r.metric.node;
+        var v = parseFloat(r.value && r.value[1]);
+        if (name && isNum(v)) readyMap[name] = v === 1;
+      });
+      var nodes = [];
+      var version = '', osImage = '';
+      (k.nodesInfo || []).forEach(function (r) {
+        var m = r.metric || {};
+        if (!m.node) return;
+        if (!version && m.kubelet_version) version = m.kubelet_version;
+        if (!osImage && m.os_image) osImage = m.os_image;
+        nodes.push({
+          name: m.node,
+          ip: m.internal_ip || '',
+          ready: readyMap[m.node] === true
+        });
+      });
+      nodes.sort(function (a, b) {
+        if (a.ready !== b.ready) return a.ready ? 1 : -1;
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+      });
+      var totalNodes = nodes.length;
+      var readyNodes = nodes.filter(function (n) { return n.ready; }).length;
+
+      var phases = { Running: 0, Pending: 0, Failed: 0, Unknown: 0, Succeeded: 0 };
+      (k.podsPhase || []).forEach(function (r) {
+        var ph = r.metric && r.metric.phase;
+        var v = parseFloat(r.value && r.value[1]);
+        if (ph && isNum(v)) phases[ph] = v;
+      });
+      var notReadyPods = (k.podsNotReady || []).map(function (r) {
+        var m = r.metric || {};
+        return (m.namespace || '') + '/' + (m.pod || '');
+      });
+      var restarts1h = sumVals(k.restarts1h);
+      var restartList = [];
+      (k.restartsTotal || []).forEach(function (r) {
+        var m = r.metric || {};
+        var v = parseFloat(r.value && r.value[1]);
+        if (m.pod && isNum(v) && v > 0) {
+          restartList.push({ name: (m.namespace || '') + '/' + m.pod, count: Math.round(v) });
+        }
+      });
+      restartList.sort(function (a, b) { return b.count - a.count; });
+
+      var unavailWorkloads = [];
+      (k.deploysUnavail || []).forEach(function (r) {
+        var m = r.metric || {};
+        var v = parseFloat(r.value && r.value[1]);
+        if (m.deployment && isNum(v) && v > 0) unavailWorkloads.push({ kind: 'Deploy', name: m.namespace + '/' + m.deployment, count: Math.round(v) });
+      });
+      (k.dsUnavail || []).forEach(function (r) {
+        var m = r.metric || {};
+        var v = parseFloat(r.value && r.value[1]);
+        if (m.daemonset && isNum(v) && v > 0) unavailWorkloads.push({ kind: 'DS', name: m.namespace + '/' + m.daemonset, count: Math.round(v) });
+      });
+      var unavailTotal = unavailWorkloads.reduce(function (a, b) { return a + b.count; }, 0);
+
+      var hasKsm = totalNodes > 0 || (k.podsPhase || []).length > 0;
+      var sev = SEV.OK, reasons = [];
+      if (apiUp === 0) { sev = SEV.CRIT; reasons.push('K8s API down'); }
+      if (!hasKsm) {
+        sev = Math.max(sev, SEV.STALE);
+        reasons.push('no kube-state-metrics');
+      } else {
+        if (totalNodes > 0 && readyNodes < totalNodes) {
+          sev = SEV.CRIT;
+          reasons.push((totalNodes - readyNodes) + ' node NotReady');
+        }
+        if (phases.Failed > 0 || phases.Unknown > 0) {
+          sev = SEV.CRIT;
+          reasons.push((phases.Failed + phases.Unknown) + ' pod failed');
+        }
+        if (isNum(restarts1h) && restarts1h >= 15) {
+          sev = SEV.CRIT;
+          reasons.push(Math.round(restarts1h) + ' restarts (1h)');
+        } else if (isNum(restarts1h) && restarts1h >= 5) {
+          sev = Math.max(sev, SEV.WARN);
+          reasons.push(Math.round(restarts1h) + ' restarts (1h)');
+        }
+        if (phases.Pending > 0) { sev = Math.max(sev, SEV.WARN); reasons.push(phases.Pending + ' pod pending'); }
+        if (notReadyPods.length > 0) { sev = Math.max(sev, SEV.WARN); reasons.push(notReadyPods.length + ' container not ready'); }
+        if (unavailTotal > 0) { sev = Math.max(sev, SEV.WARN); reasons.push(unavailWorkloads.length + ' workload degraded'); }
+      }
+
+      var osShort = osImage ? osImage.replace(/^Talos\s*\(v?([^)]+)\)$/i, 'Talos $1') : '';
+      var clusterLabel = version ? (version + (osShort ? ' · ' + osShort : '')) : 'n/a';
+      var detailRows = [
+        { label: 'API Server (192.168.86.100:6443)', value: apiUp == null ? 'n/a' : apiUp === 1 ? 'OK' : 'DOWN', sev: apiUp == null ? SEV.STALE : apiUp === 1 ? SEV.OK : SEV.CRIT },
+        { label: 'Version', value: clusterLabel },
+        { label: 'Pods', value: phases.Running + ' Running · ' + phases.Pending + ' Pending · ' + phases.Failed + ' Failed · ' + phases.Succeeded + ' Done' }
+      ];
+      nodes.forEach(function (n) {
+        detailRows.push({
+          label: 'Node · ' + n.name + (n.ip ? ' (' + n.ip + ')' : ''),
+          value: n.ready ? 'Ready' : 'NotReady',
+          sev: n.ready ? SEV.OK : SEV.CRIT
+        });
+      });
+      unavailWorkloads.forEach(function (w) {
+        detailRows.push({ label: w.kind + ' · ' + w.name, value: w.count + ' unavailable', sev: SEV.WARN });
+      });
+      notReadyPods.slice(0, 6).forEach(function (p) {
+        detailRows.push({ label: 'Not Ready · ' + p, value: 'container not ready', sev: SEV.WARN });
+      });
+      restartList.slice(0, 5).forEach(function (r) {
+        detailRows.push({ label: 'Restarts · ' + r.name, value: r.count + ' total', sev: r.count >= 10 ? SEV.WARN : null });
+      });
+
+      cards.push({
+        id: 'k8s', title: 'Kubernetes (Talos)', order: 1, severity: sev,
+        summary: reasons.length ? reasons[0] : 'all nodes and pods ready',
+        metrics: [
+          { label: 'Nodes', value: hasKsm ? readyNodes + '/' + totalNodes + ' ready' : 'n/a', sev: !hasKsm ? SEV.STALE : readyNodes < totalNodes ? SEV.CRIT : SEV.OK },
+          { label: 'API', value: apiUp == null ? 'n/a' : apiUp === 1 ? 'OK' : 'DOWN', sev: apiUp == null ? SEV.STALE : apiUp === 1 ? SEV.OK : SEV.CRIT },
+          { label: 'Pods', value: hasKsm ? phases.Running + ' up' + (phases.Pending + phases.Failed ? ' · ' + (phases.Pending + phases.Failed) + ' bad' : '') : 'n/a', sev: !hasKsm ? SEV.STALE : phases.Failed > 0 ? SEV.CRIT : (phases.Pending > 0 || notReadyPods.length > 0) ? SEV.WARN : SEV.OK },
+          { label: 'Restarts (1h)', value: isNum(restarts1h) ? String(Math.round(restarts1h)) : (hasKsm ? '0' : 'n/a'), sev: isNum(restarts1h) && restarts1h >= 15 ? SEV.CRIT : isNum(restarts1h) && restarts1h >= 5 ? SEV.WARN : SEV.OK },
+          { label: 'Cluster', value: clusterLabel, sev: unavailTotal > 0 ? SEV.WARN : SEV.OK, wide: true }
+        ],
+        detail: { rows: detailRows, note: 'Scraped via kube-state-metrics (192.168.86.101:30080) + blackbox-tls-cert API probe (.100:6443).' }
       });
     })();
 

@@ -73,6 +73,17 @@
     upsVolts: 'network_ups_tools_input_voltage',
     upsStatus: 'network_ups_tools_ups_status == 1',
 
+    // Kubernetes (Talos) via kube-state-metrics + API TLS probe
+    k8sApiUp: 'probe_success{job="blackbox-tls-cert",instance="192.168.86.100:6443"}',
+    k8sNodesInfo: 'kube_node_info',
+    k8sNodesReady: 'kube_node_status_condition{condition="Ready",status="true"}',
+    k8sPodsPhase: 'sum by (phase) (kube_pod_status_phase == 1)',
+    k8sPodsNotReady: 'kube_pod_container_status_ready == 0 and on (namespace, pod) kube_pod_status_phase{phase="Running"} == 1',
+    k8sRestarts1h: 'sum(increase(kube_pod_container_status_restarts_total[1h]))',
+    k8sRestartsTotal: 'sum by (namespace, pod) (kube_pod_container_status_restarts_total) > 0',
+    k8sDeploysUnavail: 'kube_deployment_status_replicas_unavailable > 0',
+    k8sDsUnavail: 'kube_daemonset_status_number_unavailable > 0',
+
     // Scrape target health
     upCount: 'count(up == 1)',
     totalCount: 'count(up)',
@@ -161,6 +172,12 @@
         health: raw.cephHealth, pgTotal: raw.cephPgTotal, pgActive: raw.cephPgActive, pgClean: raw.cephPgClean,
         osdUp: raw.cephOsdUp, osdIn: raw.cephOsdIn, commitLatMs: raw.cephLat,
         usedBytes: raw.cephUsed, totalBytes: raw.cephTotal
+      },
+      k8s: {
+        apiUp: raw.k8sApiUp, nodesInfo: raw.k8sNodesInfo, nodesReady: raw.k8sNodesReady,
+        podsPhase: raw.k8sPodsPhase, podsNotReady: raw.k8sPodsNotReady,
+        restarts1h: raw.k8sRestarts1h, restartsTotal: raw.k8sRestartsTotal,
+        deploysUnavail: raw.k8sDeploysUnavail, dsUnavail: raw.k8sDsUnavail
       },
       offsite: raw.offsite,
       certs: certs,

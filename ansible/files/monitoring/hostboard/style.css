@@ -127,14 +127,11 @@ main { padding: 12px 16px 40px; }
 .section h2 .count { font-weight: 400; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .section.hyp .grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-.section.subsystems .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (min-width: 1700px) {
-  .section.subsystems .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.section.subsystems .grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (min-width: 1750px) {
+  .section.subsystems .grid { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
 }
-@media (max-width: 960px) {
-  .section.subsystems .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .section.subsystems .grid { grid-template-columns: 1fr; }
 }
 
@@ -169,7 +166,7 @@ main { padding: 12px 16px 40px; }
 .metric.wide { grid-column: 1 / -1; }
 .metric .row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .metric .lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
-.metric .val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.metric .val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .metric .val.crit { color: var(--crit); }
 .metric .val.warn { color: var(--warn); }
 .metric .val.na { color: var(--muted); font-weight: 400; }
@@ -246,7 +243,7 @@ svg.spark path { fill: none; stroke: var(--line); stroke-width: 1.4; vector-effe
 body.wall { font-size: 16px; }
 body.wall .controls, body.wall .quick-links, body.wall .banner:empty { display: none; }
 body.wall .grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
-body.wall .section.subsystems .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+body.wall .section.subsystems .grid { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
 body.wall .card { cursor: default; }
 
 @media (max-width: 640px) {
