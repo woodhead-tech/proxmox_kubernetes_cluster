@@ -25,8 +25,9 @@
   vars:
     # Application directory on the LXC
     app_dir: /opt/immich
-    # Immich image tag — "release" tracks latest stable
-    immich_version: "release"
+    # Informational only: compose pins images by digest (see docker-compose.yml);
+    # "release" would float across major versions, so do not rely on it.
+    immich_version: "v3.4.2"
     compose_src: "{{ playbook_dir }}/../files/immich/docker-compose.yml"
 
   tasks:
