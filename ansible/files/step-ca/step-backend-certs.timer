@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check and renewal of step-ca backend TLS certificates
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

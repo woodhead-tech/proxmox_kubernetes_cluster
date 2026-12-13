@@ -428,6 +428,12 @@ scrape_configs:
     static_configs:
       - targets:
           - 192.168.86.100:6443   # K8s API VIP
+          - 192.168.86.29:8006    # pve1 (thinkcentre1) pveproxy step-ca cert
+          - 192.168.86.30:8006    # pve2 (thinkcentre2) pveproxy step-ca cert
+          - 192.168.86.31:8006    # pve3 (thinkcentre3) pveproxy step-ca cert
+          - 192.168.86.130:8006   # tower1 pveproxy step-ca cert
+          - 192.168.86.49:8007    # PBS proxy step-ca cert
+          - 192.168.86.43:443     # Vaultwarden step-ca cert
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

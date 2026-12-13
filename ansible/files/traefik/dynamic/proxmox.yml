@@ -2,7 +2,7 @@
 #
 # Routes proxmox.woodhead.tech to pve1 (:8006).
 # Protected by Authentik (admin access only).
-# Uses insecureSkipVerify because Proxmox uses a self-signed cert on :8006.
+# Backend TLS verified against Woodhead Home CA (step-ca, Kanboard #273/#278).
 
 http:
   routers:
@@ -25,4 +25,5 @@ http:
 
   serversTransports:
     proxmox-transport:
-      insecureSkipVerify: true
+      rootCAs:
+        - /etc/traefik/certs/step-root-ca.crt

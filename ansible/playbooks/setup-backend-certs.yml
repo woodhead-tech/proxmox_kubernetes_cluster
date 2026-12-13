@@ -1,0 +1,47 @@
+# setup-backend-certs.yml - Trust Woodhead Home CA on Proxmox nodes and deploy daily backend cert renewal on pve1
+#
+# Covers Kanboard #273 (Traefik backend TLS verification) and #278 (replace RSA-2048 self-signed backend certs with
+# step-ca ECDSA P-256 certs). Prerequisite: `homelab-tls` JWK provisioner exists in step-ca (CT 222) with password
+# at /opt/step-ca/data/secrets/homelab-tls.pass (0600, uid 1000). See docs/runbooks/step-ca-backend-certs.md.
+---
+- name: Install Woodhead Home CA root on all Proxmox nodes
+  hosts: proxmox
+  become: true
+  tasks:
+    - name: Copy Woodhead Home CA root certificate
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/traefik/certs/step-root-ca.crt"
+        dest: /usr/local/share/ca-certificates/woodhead-home-ca.crt
+        mode: "0644"
+      register: ca_cert
+
+    - name: Update system CA trust store
+      ansible.builtin.command: update-ca-certificates
+      when: ca_cert.changed
+
+- name: Deploy step-backend-certs renewal script and timer on pve1
+  hosts: proxmox[0]
+  become: true
+  tasks:
+    - name: Install step-backend-certs.sh
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/step-ca/step-backend-certs.sh"
+        dest: /usr/local/sbin/step-backend-certs.sh
+        mode: "0755"
+
+    - name: Install systemd units
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/step-ca/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop:
+        - step-backend-certs.service
+        - step-backend-certs.timer
+      register: units
+
+    - name: Enable and start step-backend-certs.timer
+      ansible.builtin.systemd:
+        name: step-backend-certs.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ units.changed }}"
