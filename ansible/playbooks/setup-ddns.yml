@@ -10,6 +10,9 @@
   vars:
     ddns_env_src: "{{ playbook_dir }}/../../scripts/ddns/cloudflare.env"
     ddns_script_src: "{{ playbook_dir }}/../../scripts/ddns/cloudflare-ddns.sh"
+    # Heartbeat ping URL (healthchecks.io), kept out of git. make ddns pulls it from Vaultwarden
+    # into env HEALTHCHECKS_DDNS_URL; empty leaves the host's env file as it is.
+    ddns_hc_ping_url: "{{ lookup('env', 'HEALTHCHECKS_DDNS_URL') }}"
 
   tasks:
     # --- Prerequisites ---
@@ -54,6 +57,14 @@
         owner: root
         group: root
       when: env_file.stat.exists
+
+    - name: Set the DDNS heartbeat URL in the host env file
+      ansible.builtin.lineinfile:
+        path: /etc/ddns/cloudflare.env
+        regexp: '^HC_PING_URL='
+        line: 'HC_PING_URL="{{ ddns_hc_ping_url }}"'
+      when: ddns_hc_ping_url | length > 0
+      no_log: true
 
     - name: Warn if env file not found
       ansible.builtin.debug:

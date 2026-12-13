@@ -1,0 +1,115 @@
+# alertmanager.yml.j2 - Alert routing configuration (rendered by setup-monitoring.yml)
+#
+# Delivery design: Discord is the primary (and only) notification path for
+# warning/critical alerts. alertmind (AI triage) was decommissioned 2026-12-11.
+#
+# The webhook is rendered from the discord_webhook var (env DISCORD_WEBHOOK,
+# sourced from Vaultwarden by `make monitoring`) and the playbook refuses to
+# deploy without it, so a redeploy can no longer silently route to "null".
+#
+# Alert severity routing:
+#   critical: Discord, 1h repeat
+#   warning:  Discord, 4h repeat
+#   info:     silenced (dashboard only)
+#
+# NOTE: no Alertmanager Go-template syntax (dotted label lookups in double
+# braces) here on purpose - this file is Jinja-rendered, so wrap any custom
+# Discord message in a raw block.
+
+global:
+  resolve_timeout: 5m
+
+# --- Routing ---
+route:
+  # Group alerts by name and instance to avoid notification spam
+  group_by: ["alertname", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  # Default is Discord so any alert without a matching route is still delivered
+  receiver: "discord"
+
+  routes:
+    # Dead-man's switch: the always-firing Watchdog alert is forwarded to an external
+    # heartbeat (healthchecks.io) every couple of minutes. Missing pings = this stack is
+    # down. Routed to "null" until a ping URL is configured, so it never spams Discord.
+    - match:
+        alertname: Watchdog
+      receiver: "{{ 'watchdog' if healthchecks_watchdog_url else 'null' }}"
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 2m
+
+{% if ha_glucose_webhook %}
+    # Glucose alerts: SMS + Alexa + Discord (receiver defined below)
+    - match:
+        channel: glucose
+      receiver: "glucose-alerts"
+      group_wait: 0s
+      repeat_interval: 15m
+      routes:
+        - match:
+            severity: critical
+          receiver: "glucose-alerts"
+          repeat_interval: 15m
+        - match:
+            severity: warning
+          receiver: "glucose-alerts"
+          repeat_interval: 30m
+
+{% endif %}
+    # Critical alerts: more frequent repeat
+    - match:
+        severity: critical
+      receiver: "discord"
+      repeat_interval: 1h
+
+    # Warning alerts: default repeat (4h)
+    - match:
+        severity: warning
+      receiver: "discord"
+
+    # Info alerts: no notification (visible in Grafana/Alertmanager UI only)
+    - match:
+        severity: info
+      receiver: "null"
+
+# --- Receivers ---
+receivers:
+  # Null receiver (swallows alerts - only used for severity=info)
+  - name: "null"
+
+  # Primary notification path
+  - name: "discord"
+    discord_configs:
+      - webhook_url: "{{ discord_webhook }}"
+        send_resolved: true
+{% if healthchecks_watchdog_url %}
+
+  # External dead-man's switch (healthchecks.io ping URL)
+  - name: "watchdog"
+    webhook_configs:
+      - url: "{{ healthchecks_watchdog_url }}"
+        send_resolved: false
+{% endif %}
+{% if ha_glucose_webhook %}
+
+  - name: "glucose-alerts"
+    discord_configs:
+      - webhook_url: "{{ discord_webhook }}"
+        send_resolved: true
+    webhook_configs:
+      - url: "http://twilio-relay:9667"
+        send_resolved: true
+      - url: "{{ ha_glucose_webhook }}"
+        send_resolved: true
+{% endif %}
+
+# --- Inhibition Rules ---
+# Suppress warning alerts when a critical alert fires for the same instance
+inhibit_rules:
+  - source_match:
+      severity: "critical"
+    target_match:
+      severity: "warning"
+    equal: ["alertname", "instance"]

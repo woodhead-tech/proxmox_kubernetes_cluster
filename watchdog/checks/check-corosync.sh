@@ -19,7 +19,6 @@ PVE_NODES=(
     "${PVE2_IP:-192.168.86.30}:thinkcentre2"
     "${PVE3_IP:-192.168.86.31}:thinkcentre3"
     "${TOWER1_IP:-192.168.86.130}:tower1"
-    "${ZOTAC_IP:-192.168.86.147}:zotac"
 )
 
 overall_exit=0

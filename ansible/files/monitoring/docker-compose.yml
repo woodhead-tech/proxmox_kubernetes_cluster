@@ -18,13 +18,15 @@
 #   Datacenter > Permissions > API Tokens > Add (user: monitoring@pve)
 #   Pass credentials via environment file at /opt/monitoring/pve-exporter/pve.env
 
+# Images are pinned (verified 2026-12-11 against the running digests) so a weekly
+# `docker compose pull` cannot move versions unreviewed. Bump deliberately via PR.
 services:
 
   # --- Prometheus: Metrics Storage + Scrape Engine ---
   # Central time-series database. Scrapes all targets at 15s intervals.
   # 30-day retention (~8-12 GB at this scale).
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     container_name: prometheus
     user: "1000:1000"
     command:
@@ -43,7 +45,7 @@ services:
   # Datasources and dashboard providers are auto-provisioned from config files.
   # Community dashboards can be imported by ID from grafana.com.
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana-oss:13.0.2
     container_name: grafana
     user: "1000:1000"
     environment:
@@ -72,7 +74,7 @@ services:
   # Routes alerts from Prometheus to Discord/Slack webhooks.
   # Webhook URL is configured in alertmanager/alertmanager.yml.
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.35.1
     container_name: alertmanager
     user: "1000:1000"
     command:
@@ -88,7 +90,7 @@ services:
   # --- cAdvisor: Docker Container Metrics ---
   # Exposes per-container CPU, memory, network, and disk I/O metrics.
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: cadvisor
     privileged: true
     volumes:
@@ -104,7 +106,7 @@ services:
   # HTTP and ICMP probes for checking service availability and response time.
   # Probe targets are configured in Prometheus scrape configs, not here.
   blackbox-exporter:
-    image: prom/blackbox-exporter:latest
+    image: prom/blackbox-exporter:v0.30.0
     container_name: blackbox-exporter
     volumes:
       - /opt/monitoring/blackbox/blackbox.yml:/config/blackbox.yml:ro
@@ -119,7 +121,7 @@ services:
   # and per-LXC resource metrics. No agent installation needed on Proxmox nodes.
   # Requires a read-only PVE API token (see docs/RUNBOOK.md).
   pve-exporter:
-    image: prompve/prometheus-pve-exporter:latest
+    image: prompve/prometheus-pve-exporter:3.12.0
     container_name: pve-exporter
     volumes:
       - /opt/monitoring/pve-exporter/pve.yml:/etc/prometheus/pve.yml:ro
@@ -177,25 +179,11 @@ services:
       - "9667:9667"
     restart: unless-stopped
 
-  # --- Docs Site: Docusaurus Static Site ---
-  # --- alertmind: AI-powered alert triage ---
-  # Receives Alertmanager webhooks, triages via Claude API, posts to Slack/Discord.
-  # Built from source on the LXC via multi-stage Dockerfile (Go -> scratch).
-  alertmind:
-    build:
-      context: /opt/monitoring/alertmind/build
-    container_name: alertmind
-    ports:
-      - "8086:8080"
-    env_file:
-      - alertmind.env
-    restart: unless-stopped
-
   # --- NUT Exporter: UPS Metrics ---
   # Queries NUT server on thinkcentre3 (192.168.86.31:3493) and exposes
   # UPS metrics (battery charge, load, runtime, voltage) for Prometheus.
   nut-exporter-tc3:
-    image: druggeri/nut_exporter:latest
+    image: druggeri/nut_exporter@sha256:276460d141c732772f8b1fcd785a7de272473e6d39fd85c32b163efc2999cb9a  # no release tag reports a version; pinned by digest
     container_name: nut-exporter-tc3
     network_mode: host
     environment:
@@ -205,21 +193,10 @@ services:
     restart: unless-stopped
 
   nut-exporter-tower1:
-    image: druggeri/nut_exporter:latest
+    image: druggeri/nut_exporter@sha256:276460d141c732772f8b1fcd785a7de272473e6d39fd85c32b163efc2999cb9a  # no release tag reports a version; pinned by digest
     container_name: nut-exporter-tower1
     network_mode: host
     command: ["--web.listen-address=:9198", "--nut.server=192.168.86.130"]
-    environment:
-      - NUT_EXPORTER_USERNAME=prometheus
-      - NUT_EXPORTER_PASSWORD=nutprometheus
-    restart: unless-stopped
-
-  # NUT Exporter for zotac UPS (CyberPower CST135UC2)
-  nut-exporter-zotac:
-    image: druggeri/nut_exporter:latest
-    container_name: nut-exporter-zotac
-    network_mode: host
-    command: ["--web.listen-address=:9197", "--nut.server=192.168.86.147"]
     environment:
       - NUT_EXPORTER_USERNAME=prometheus
       - NUT_EXPORTER_PASSWORD=nutprometheus

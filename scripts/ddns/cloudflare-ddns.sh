@@ -34,7 +34,11 @@ done
 
 # --- Logging ---
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
-debug() { [[ "${VERBOSE}" == "true" ]] && log "DEBUG: $*"; }
+# Must always return 0: under set -e, a false `[[ ]] && ...` as the last command
+# made every non-verbose (cron) run exit silently at the first debug call. That is
+# what killed this job for four months (Jul-Nov 2026); the fix was only ever applied
+# by hand on the host, so a redeploy from the repo would have brought the bug back.
+debug() { if [[ "${VERBOSE}" == "true" ]]; then log "DEBUG: $*"; fi; }
 
 # --- Load environment ---
 if [[ ! -f "${ENV_FILE}" ]]; then
@@ -48,6 +52,20 @@ source "${ENV_FILE}"
 : "${CF_API_TOKEN:?CF_API_TOKEN not set in ${ENV_FILE}}"
 : "${CF_ZONE_ID:?CF_ZONE_ID not set in ${ENV_FILE}}"
 : "${CF_RECORD_NAMES:?CF_RECORD_NAMES not set in ${ENV_FILE}}"
+
+# --- Heartbeat (optional) ---
+# This job once died silently for four months (Jul-Nov 2026) because nothing watched
+# it. With HC_PING_URL set (healthchecks.io), every run reports in, and the external
+# check alerts when pings STOP (cron/host dead) or when a run reports /fail.
+# The EXIT trap also covers the "IP unchanged" early exit below: a healthy no-op run
+# must still ping, otherwise a quiet network would look like an outage.
+hc_ping() {
+  [[ -n "${HC_PING_URL:-}" ]] || return 0
+  # Never let a heartbeat problem change the script's own exit status.
+  curl -fsS -m 10 --retry 3 -o /dev/null "${HC_PING_URL}${1:-}" 2>/dev/null || true
+}
+trap 'rc=$?; if [[ ${rc} -eq 0 ]]; then hc_ping; else hc_ping /fail; fi' EXIT
+hc_ping /start
 
 # --- Get current public IP ---
 get_public_ip() {

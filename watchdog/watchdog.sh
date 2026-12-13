@@ -19,7 +19,18 @@ source "$CONFIG"
 mkdir -p "$LOG_DIR"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
+# Heartbeat (optional): HC_PING_URL in config.env. Pinged at the END of a run that completed,
+# whatever its exit code (1/2 mean "found problems", still a working watchdog). A crash or a
+# dead cron never reaches the ping, so the external check alerts on the silence.
+hc_ping() {
+    if [[ -n "${HC_PING_URL:-}" ]]; then
+        curl -fsS -m 10 --retry 3 -o /dev/null "${HC_PING_URL}${1:-}" 2>/dev/null || true
+    fi
+    return 0
+}
+
 log "=== watchdog run start ==="
+hc_ping /start
 
 CHECKS=(
     "check-ceph"
@@ -46,7 +57,7 @@ for check in "${CHECKS[@]}"; do
     set -e
 
     case $rc in
-        0) log "$check: OK" ;;
+        0) log "$check: OK"; notify_recovered "${check#check-}" ;;
         1) log "$check: WARN (remediation applied)"; [[ $overall_exit -lt 1 ]] && overall_exit=1 ;;
         2) log "$check: ALERT (escalation needed)"; overall_exit=2 ;;
         *) log "$check: unknown exit $rc"; overall_exit=2 ;;
@@ -54,4 +65,5 @@ for check in "${CHECKS[@]}"; do
 done
 
 log "=== watchdog run end (exit $overall_exit) ==="
+hc_ping
 exit $overall_exit

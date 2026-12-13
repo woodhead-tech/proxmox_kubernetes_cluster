@@ -27,7 +27,6 @@ via Let's Encrypt DNS-01 (Cloudflare).
 | `grafana.woodhead.tech` | 192.168.86.25 | 3000 | Own | Grafana dashboards |
 | `prometheus.woodhead.tech` | 192.168.86.25 | 9090 | SSO | Prometheus metrics |
 | `alertmanager.woodhead.tech` | 192.168.86.25 | 9093 | SSO | Alertmanager |
-| `alertmind.woodhead.tech` | 192.168.86.25 | 8086 | SSO | AlertMind AI triage |
 
 ## AI
 
