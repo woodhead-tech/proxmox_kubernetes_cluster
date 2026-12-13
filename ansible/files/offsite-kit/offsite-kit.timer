@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly offsite rebuild kit
+
+[Timer]
+# 03:15 sits inside the PBS backup window but the kit only reads small config and database dumps.
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

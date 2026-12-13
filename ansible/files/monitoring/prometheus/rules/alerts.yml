@@ -669,3 +669,39 @@ groups:
           runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/alerts.md#ceph"
           summary: "Ceph {{ $labels.ceph_daemon }} commit latency {{ $value | printf \"%.0f\" }}ms (15m avg)"
           description: "{{ $labels.ceph_daemon }} has averaged over 100ms commit latency for 25 minutes (normal is ~12ms). Client writes wait for the slowest replica. Check the device with smartctl and iostat on its host."
+
+  # Offsite rebuild kit (ansible/files/offsite-kit, runs nightly on pve1). Metrics come from the node exporter textfile collector.
+  - name: offsite_backup
+    rules:
+      # The last successful, verified upload (HTTP 200 and matching ETag) is older than 36 h: one missed night is tolerated.
+      - alert: OffsiteKitStale
+        expr: time() - max(offsite_kit_last_success_timestamp) > 36 * 3600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-kit.md#troubleshooting"
+          summary: "Offsite rebuild kit has not uploaded for {{ $value | humanizeDuration }}"
+          description: "No successful kit upload for over 36 hours. Check `journalctl -u offsite-kit` on pve1 and the runbook."
+
+      # The metric disappeared entirely (job never ran, node exporter or the textfile gone).
+      - alert: OffsiteKitMetricMissing
+        expr: absent(offsite_kit_last_success_timestamp)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-kit.md#troubleshooting"
+          summary: "No offsite kit metric from pve1"
+          description: "offsite_kit_last_success_timestamp is absent: the timer may be disabled or the textfile collector broken."
+
+      # The upload worked but a source could not be collected (the kit is incomplete).
+      - alert: OffsiteKitSourcesFailing
+        expr: max(offsite_kit_failed_sources) > 0
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: "https://github.com/woodhead-tech/proxmox_kubernetes_cluster/blob/main/docs/runbooks/offsite-kit.md#troubleshooting"
+          summary: "Offsite kit is missing {{ $value }} source(s)"
+          description: "The nightly kit uploaded but some sources failed; the *.FAILED.txt files inside the kit say which."

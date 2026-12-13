@@ -1,0 +1,11 @@
+[Unit]
+Description=Offsite rebuild kit (collect, encrypt to public key, upload to S3)
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/offsite-kit.sh
+# The job writes encrypted temp files to /var/tmp; keep it low priority so it never competes with guests.
+Nice=10
+IOSchedulingClass=idle
