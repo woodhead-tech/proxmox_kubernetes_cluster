@@ -203,7 +203,7 @@
     // full-width: "down 232 KB/s up 334 KB/s" does not fit in half a card and ran into the next label
     g.appendChild(metric('Network', net, HB.SEV.OK, { spark: histFor(h, 'net'), wide: true }));
     if (h.kind === 'hypervisor') {
-      g.appendChild(metric('Temp', HB.fmtTemp(m.temp), S('temp', m.temp), { pct: HB.isNum(m.temp) ? (m.temp / 100) * 100 : null }));
+      g.appendChild(metric('Temp', HB.fmtTemp(m.temp), S('temp', m.temp), { pct: HB.isNum(m.temp) ? m.temp : null }));
       g.appendChild(metric('Thin pool', HB.fmtPct(m.thinData), S('thinData', m.thinData), { pct: m.thinData }));
       g.appendChild(metric('Thin meta', HB.fmtPct(m.thinMeta, 1), S('thinMeta', m.thinMeta), { pct: m.thinMeta }));
     }

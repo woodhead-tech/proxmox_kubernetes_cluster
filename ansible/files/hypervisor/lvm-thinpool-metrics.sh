@@ -8,6 +8,9 @@ set -euo pipefail
 OUT_DIR="${TEXTFILE_DIR:-/var/lib/prometheus/node-exporter}"
 OUT="${OUT_DIR}/lvm_thinpool.prom"
 TMP=$(mktemp "${OUT}.XXXXXX")
+# Remove the temp file if lvs/awk fails half way (set -e would exit and leave a stray .XXXXXX file in the textfile directory).
+# After the final mv the file no longer exists, so the trap is a harmless no-op on success.
+trap 'rm -f "$TMP"' EXIT
 
 {
     echo '# HELP lvm_thinpool_data_percent LVM thin pool data usage in percent'
