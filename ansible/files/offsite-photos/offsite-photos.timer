@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily offsite push of the Immich photo library
+
+[Timer]
+# Immich writes its DB dump at 02:00; 07:30 picks that up and the lock prevents overlap with a long seed run.
+OnCalendar=*-*-* 07:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
