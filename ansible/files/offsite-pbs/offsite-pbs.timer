@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily offsite push of the PBS datastore
+
+[Timer]
+# After the nightly backups (02:00-05:30) and prune/GC; the flock in the script prevents overlap with a long seed run.
+OnCalendar=*-*-* 06:45:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
