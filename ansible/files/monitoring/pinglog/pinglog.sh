@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Wired-side LAN ping logger: records only loss and slow replies, so the log stays small
 # and each entry can be matched to Nest loop bursts or client-side timeouts.
-TARGETS="192.168.86.1 192.168.86.20 192.168.86.29 192.168.86.30 192.168.86.31 192.168.86.130"
+# Override per host with PINGLOG_TARGETS (systemd drop-in) so a host does not ping itself.
+TARGETS="${PINGLOG_TARGETS:-192.168.86.1 192.168.86.20 192.168.86.29 192.168.86.30 192.168.86.31 192.168.86.130}"
 SLOW_MS=50
 LOG=/var/log/pinglog.log
 probe() {
