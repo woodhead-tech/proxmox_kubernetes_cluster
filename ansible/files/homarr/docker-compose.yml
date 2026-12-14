@@ -1,0 +1,33 @@
+# docker-compose.yml - Homarr daily app portal & family launcher (CT 236, 192.168.86.67)
+#
+# Secrets live in /opt/homarr/.env (mode 600, never in git) and Vaultwarden item
+# "Homarr secrets (CT 236 /opt/homarr/.env)".
+# Docker socket is intentionally NOT mounted to limit blast radius.
+services:
+  homarr:
+    container_name: homarr
+    image: ghcr.io/homarr-labs/homarr:v2.16.0@sha256:3ccdbdb82f50d5caae8e3322e72f942337c15ba3c13be74fe205d60d41468986
+    restart: unless-stopped
+    ports:
+      - "7575:7575"
+    volumes:
+      - /opt/homarr/appdata:/appdata
+    environment:
+      TZ: America/Los_Angeles
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY}
+      # Native Authentik OIDC (Google SSO via Authentik) + local credentials break-glass
+      AUTH_PROVIDERS: oidc,credentials
+      AUTH_OIDC_ISSUER: https://auth.woodhead.tech/application/o/homarr/
+      AUTH_OIDC_URI: https://auth.woodhead.tech/application/o/homarr/
+      AUTH_OIDC_CLIENT_ID: homarr
+      AUTH_OIDC_CLIENT_SECRET: ${AUTH_OIDC_CLIENT_SECRET}
+      AUTH_OIDC_CLIENT_NAME: Authentik
+      AUTH_OIDC_SCOPE_OVERWRITE: "openid email profile groups"
+      AUTH_OIDC_GROUPS_ATTRIBUTE: groups
+      AUTH_LOGOUT_REDIRECT_URL: https://auth.woodhead.tech/application/o/homarr/end-session/
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7575/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

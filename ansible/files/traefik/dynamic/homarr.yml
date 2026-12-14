@@ -1,0 +1,24 @@
+# homarr.yml - Homarr daily app portal & family launcher route
+#
+# Routes portal.woodhead.tech to the Homarr LXC (CT 236, 192.168.86.67:7575).
+# Uses Homarr's native Authentik OIDC integration (blueprints/homarr.yaml) rather than forwardAuth
+# so Homarr can enforce per-user/per-group boards (Admin vs Family).
+#
+# Deploy: copy to /etc/traefik/dynamic/homarr.yml on 192.168.86.20 (traefik:traefik, 644); Traefik watches it.
+http:
+  routers:
+    homarr:
+      rule: "Host(`portal.woodhead.tech`)"
+      entryPoints:
+        - websecure
+      service: homarr
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "*.woodhead.tech"
+
+  services:
+    homarr:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.86.67:7575"
