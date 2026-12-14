@@ -1,0 +1,8 @@
+/var/log/pinglog.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

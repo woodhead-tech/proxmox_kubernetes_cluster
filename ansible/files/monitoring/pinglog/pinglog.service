@@ -1,0 +1,12 @@
+[Unit]
+Description=LAN ping logger (loss/slow only)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/pinglog.sh
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
