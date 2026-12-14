@@ -2,6 +2,8 @@
 # Exercises the REAL premount + finalize scripts against a throwaway loop-device VG
 # (scaled-down sizes) using busybox sh, the same shell family as the initramfs.
 # Safe to run on tower1: never touches the "pve" VG. Run as root.
+# sed is clearer than ${var//} for prefixing every line
+# shellcheck disable=SC2001
 set -u
 IMG=/var/tmp/tst-shrink.img; VG=tstvg; MNT=/var/tmp/tst-mnt; LOG=/var/tmp/tst-result.txt
 MB=$((1024*1024)); pass=0; fail=0
@@ -16,7 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 check() { if [ "$2" = "$3" ]; then echo "PASS: $1"; pass=$((pass+1)); else echo "FAIL: $1 (got '$2' want '$3')"; fail=$((fail+1)); fi; }
-lvb() { lvs --noheadings --nosuffix --units b -o lv_size $VG/$1 | sed 's/[^0-9]//g'; }
+lvb() { lvs --noheadings --nosuffix --units b -o lv_size "$VG/$1" | sed 's/[^0-9]//g'; }
 
 setup() {   # $1 = MB of data to write into the root fs
     mountpoint -q $MNT 2>/dev/null && umount $MNT

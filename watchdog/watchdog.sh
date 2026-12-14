@@ -11,9 +11,11 @@ CONFIG="$WATCHDOG_DIR/config.env"
 LOG_DIR="/var/log/watchdog"
 LOG_FILE="$LOG_DIR/watchdog.log"
 
+# shellcheck source=lib/notify.sh
 source "$WATCHDOG_DIR/lib/notify.sh"
 
 [[ -f "$CONFIG" ]] || { echo "ERROR: $CONFIG not found. Copy config.env.example to config.env."; exit 1; }
+# shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$CONFIG"
 
 mkdir -p "$LOG_DIR"

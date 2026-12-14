@@ -3,10 +3,15 @@
 # Warns at COROSYNC_WARN_MB (default 800MB), alerts at COROSYNC_CRIT_MB (default 1200MB).
 # The systemd MemoryMax=1500M override will auto-restart corosync at 1500MB,
 # but we want early warning before it gets there.
+# SSH_OPTS is a space-separated option string by design (config.env), and the remote
+# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
+# shellcheck disable=SC2086,SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../lib/notify.sh
 source "$SCRIPT_DIR/../lib/notify.sh"
+# shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
 SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes"
