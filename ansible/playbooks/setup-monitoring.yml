@@ -483,6 +483,42 @@
         chdir: "{{ mon_base_dir }}"
       changed_when: true
 
+    # --- Wired-side LAN ping logger (loss/slow only) ---
+    # Runs on the LXC (wired) so LAN drops can be told apart from client wifi jitter and
+    # matched to nest_lan_reflected_frames_total bursts (Kanboard #262).
+    - name: Install ping logger script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/pinglog/pinglog.sh"
+        dest: /usr/local/bin/pinglog.sh
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart pinglog
+
+    - name: Install ping logger systemd unit
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/pinglog/pinglog.service"
+        dest: /etc/systemd/system/pinglog.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart pinglog
+
+    - name: Install ping logger logrotate config
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/monitoring/pinglog/pinglog.logrotate"
+        dest: /etc/logrotate.d/pinglog
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable and start ping logger
+      ansible.builtin.systemd:
+        name: pinglog
+        enabled: true
+        state: started
+        daemon_reload: true
+
     # --- Verify ---
     - name: Wait for services to start
       ansible.builtin.pause:
@@ -537,6 +573,12 @@
           - "  5. Optional: configure Discord webhook for alerting"
 
   handlers:
+    - name: Restart pinglog
+      ansible.builtin.systemd:
+        name: pinglog
+        state: restarted
+        daemon_reload: true
+
     - name: Restart monitoring stack
       ansible.builtin.command:
         cmd: docker compose up -d --force-recreate --build --remove-orphans
