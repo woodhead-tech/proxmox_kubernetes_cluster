@@ -14,6 +14,9 @@ Stdlib only (no pip deps). Metrics on :9668/metrics.
 
 Env:
   NEST_SEEDS          comma list of known point IPs (default 192.168.86.1)
+  DISCOVERY_SCAN      1 = sweep the whole /24 every DISCOVERY_INTERVAL (default 0).
+                      Off by default: the sweep ARP-broadcasts 254 hosts at once and was
+                      the 10-min trigger that made the LAN L2 loop storm (2026-12-14).
   NEST_SUBNET         /24 prefix to scan for points (default 192.168.86)
   DISCOVERY_INTERVAL  seconds between LAN scans for new points (default 600)
   FORGET_AFTER        seconds a missing point keeps reporting nest_up=0 (default 86400)
@@ -36,6 +39,7 @@ log = logging.getLogger("nest-exporter")
 SEEDS = [s.strip() for s in os.environ.get("NEST_SEEDS", "192.168.86.1").split(",") if s.strip()]
 SUBNET = os.environ.get("NEST_SUBNET", "192.168.86")
 DISCOVERY_INTERVAL = int(os.environ.get("DISCOVERY_INTERVAL", "600"))
+DISCOVERY_SCAN = os.environ.get("DISCOVERY_SCAN", "0") == "1"
 FORGET_AFTER = int(os.environ.get("FORGET_AFTER", "86400"))
 LOOP_IFACE = os.environ.get("LOOP_IFACE", "eth0")
 PORT = int(os.environ.get("LISTEN_PORT", "9668"))
@@ -72,8 +76,10 @@ def remember(ip, d):
 
 def discover():
     """Sweep the /24 for Nest points; IPs move via DHCP, so this runs periodically."""
-    ips = [f"{SUBNET}.{i}" for i in range(1, 255)]
-    with ThreadPoolExecutor(max_workers=64) as ex:
+    # Default: poll only the known seeds (unicast to ~3 hosts). A full /24 sweep is a
+    # broadcast burst and is opt-in via DISCOVERY_SCAN=1.
+    ips = [f"{SUBNET}.{i}" for i in range(1, 255)] if DISCOVERY_SCAN else list(SEEDS)
+    with ThreadPoolExecutor(max_workers=64 if DISCOVERY_SCAN else max(len(ips), 1)) as ex:
         results = list(ex.map(lambda ip: (ip, fetch_status(ip, 3.0, 0)), ips))
     found = [(ip, d) for ip, d in results if d]
     for ip, d in found:
