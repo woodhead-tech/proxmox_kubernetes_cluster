@@ -3,9 +3,9 @@
 # Restart SABnzbd if it appears hung after NFS recovery.
 #
 # MAINTENANCE MODE: touch /opt/watchdog/maintenance/arr-stack to skip this check.
-# SSH_OPTS is a space-separated option string by design (config.env), and the remote
-# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
-# shellcheck disable=SC2086,SC2029
+# Variables such as hosts, ports and mount paths are interpolated into the remote
+# command on purpose (client-side expansion), so SC2029 does not apply here.
+# shellcheck disable=SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,13 +21,13 @@ if [[ -f "$MAINTENANCE_FLAG" ]]; then
     exit 0
 fi
 
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes)
 ARR_HOST="root@${ARR_STACK_IP}"
 NFS_MOUNT="${ARR_NFS_MOUNT:-/mnt/truenas-media}"
 NFS_TIMEOUT="${NFS_CHECK_TIMEOUT:-15}"
 
 # Test NFS mount responsiveness
-nfs_result=$(ssh $SSH_OPTS "$ARR_HOST" \
+nfs_result=$(ssh "${SSH_OPTS[@]}" "$ARR_HOST" \
     "timeout $NFS_TIMEOUT ls '$NFS_MOUNT' > /dev/null 2>&1 && echo OK || echo HUNG" 2>/dev/null || echo "SSH_FAIL")
 
 case "$nfs_result" in
@@ -44,7 +44,7 @@ case "$nfs_result" in
         log "check-nfs: NFS mount $NFS_MOUNT is hung — attempting recovery"
 
         # Force unmount and remount
-        recovery=$(ssh $SSH_OPTS "$ARR_HOST" "
+        recovery=$(ssh "${SSH_OPTS[@]}" "$ARR_HOST" "
             umount -f -l '$NFS_MOUNT' 2>&1 || true
             sleep 3
             mount '$NFS_MOUNT' 2>&1 && echo REMOUNT_OK || echo REMOUNT_FAIL
@@ -54,7 +54,7 @@ case "$nfs_result" in
             log "check-nfs: NFS remounted successfully — restarting SABnzbd"
 
             # Restart SABnzbd if it's in a hung state
-            ssh $SSH_OPTS "$ARR_HOST" \
+            ssh "${SSH_OPTS[@]}" "$ARR_HOST" \
                 "docker compose -f /opt/arr-stack/docker-compose.yml restart sabnzbd 2>/dev/null || true"
 
             notify_discord WARN "nfs" \

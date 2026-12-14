@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Check Ceph cluster health. If slow ops detected, identify the OSD and attempt
 # a restart if ops are older than SLOW_OP_AGE_SECONDS.
-# SSH_OPTS is a space-separated option string by design (config.env), and the remote
-# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
-# shellcheck disable=SC2086,SC2029
+# Variables such as hosts, ports and mount paths are interpolated into the remote
+# command on purpose (client-side expansion), so SC2029 does not apply here.
+# shellcheck disable=SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,11 +12,11 @@ source "$SCRIPT_DIR/../lib/notify.sh"
 # shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes)
 PVE_HOST="root@${PVE1_IP}"
 SLOW_OP_AGE_SECONDS="${CEPH_SLOW_OP_AGE_SECONDS:-1800}"  # 30 min default
 
-health=$(ssh $SSH_OPTS "$PVE_HOST" 'ceph health detail 2>/dev/null' || true)
+health=$(ssh "${SSH_OPTS[@]}" "$PVE_HOST" 'ceph health detail 2>/dev/null' || true)
 
 if [[ -z "$health" ]]; then
     log "check-ceph: SSH to $PVE1_IP failed or ceph not available"
@@ -38,7 +38,7 @@ if echo "$health" | grep -qiE "slow (ops|requests|osd)"; then
 
     if [[ "$old_ops" -ge "$SLOW_OP_AGE_SECONDS" ]]; then
         # Identify which OSDs are reporting slow ops
-        slow_osds=$(ssh $SSH_OPTS "$PVE_HOST" \
+        slow_osds=$(ssh "${SSH_OPTS[@]}" "$PVE_HOST" \
             'ceph osd perf 2>/dev/null | awk "NR>1 && \$3>500 {print \$1}" | head -5' || true)
 
         log "check-ceph: SLOW OPS detected (oldest: ${old_ops}s). Slow OSDs: ${slow_osds:-unknown}"
@@ -46,7 +46,7 @@ if echo "$health" | grep -qiE "slow (ops|requests|osd)"; then
         if [[ -n "$slow_osds" ]]; then
             for osd_id in $slow_osds; do
                 log "check-ceph: Restarting OSD $osd_id"
-                ssh $SSH_OPTS "$PVE_HOST" \
+                ssh "${SSH_OPTS[@]}" "$PVE_HOST" \
                     "systemctl restart ceph-osd@${osd_id}.service 2>/dev/null" || true
             done
             notify_discord WARN "ceph" \

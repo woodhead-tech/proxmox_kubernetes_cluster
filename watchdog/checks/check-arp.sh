@@ -4,9 +4,9 @@
 # Detection: curl each critical LXC directly from Traefik. If unreachable,
 # dump the ARP entry so the user knows exactly which MAC to fix.
 # Remediation: delete stale ARP entry to force refresh, then verify.
-# SSH_OPTS is a space-separated option string by design (config.env), and the remote
-# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
-# shellcheck disable=SC2086,SC2029
+# Variables such as hosts, ports and mount paths are interpolated into the remote
+# command on purpose (client-side expansion), so SC2029 does not apply here.
+# shellcheck disable=SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,7 +15,7 @@ source "$SCRIPT_DIR/../lib/notify.sh"
 # shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes)
 TRAEFIK_HOST="root@${TRAEFIK_IP}"
 
 # Critical LXCs to check from Traefik's perspective: "name:ip:port"
@@ -33,7 +33,7 @@ for entry in "${CRITICAL_SERVICES[@]}"; do
     port="${rest##*:}"
 
     # Check reachability from Traefik
-    result=$(ssh $SSH_OPTS "$TRAEFIK_HOST" \
+    result=$(ssh "${SSH_OPTS[@]}" "$TRAEFIK_HOST" \
         "timeout 5 curl -s -o /dev/null -w '%{http_code}' http://${ip}:${port}/ 2>/dev/null || echo 000" \
         2>/dev/null || echo "SSH_FAIL")
 
@@ -45,10 +45,10 @@ for entry in "${CRITICAL_SERVICES[@]}"; do
 
     if [[ "$result" == "000" ]]; then
         # Service unreachable from Traefik — check if ping works (ARP indicator)
-        ping_ok=$(ssh $SSH_OPTS "$TRAEFIK_HOST" \
+        ping_ok=$(ssh "${SSH_OPTS[@]}" "$TRAEFIK_HOST" \
             "ping -c 2 -W 2 ${ip} > /dev/null 2>&1 && echo OK || echo FAIL" 2>/dev/null || echo "FAIL")
 
-        arp_entry=$(ssh $SSH_OPTS "$TRAEFIK_HOST" \
+        arp_entry=$(ssh "${SSH_OPTS[@]}" "$TRAEFIK_HOST" \
             "arp -n ${ip} 2>/dev/null || echo 'no entry'" 2>/dev/null || echo "unknown")
 
         if [[ "$ping_ok" == "OK" ]]; then
@@ -56,12 +56,12 @@ for entry in "${CRITICAL_SERVICES[@]}"; do
             log "check-arp: $name ($ip:$port) — ping OK but curl fails. ARP: $arp_entry"
 
             # Delete the stale ARP entry to force re-resolution
-            ssh $SSH_OPTS "$TRAEFIK_HOST" \
+            ssh "${SSH_OPTS[@]}" "$TRAEFIK_HOST" \
                 "arp -d ${ip} 2>/dev/null || true" 2>/dev/null || true
 
             # Wait and retry
             sleep 2
-            retry=$(ssh $SSH_OPTS "$TRAEFIK_HOST" \
+            retry=$(ssh "${SSH_OPTS[@]}" "$TRAEFIK_HOST" \
                 "timeout 5 curl -s -o /dev/null -w '%{http_code}' http://${ip}:${port}/ 2>/dev/null || echo 000" \
                 2>/dev/null || echo "000")
 

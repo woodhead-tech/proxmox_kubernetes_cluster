@@ -20,15 +20,15 @@
 #   WORKER_IPS         comma-separated final worker IPs (default: 192.168.86.111,112,113)
 #   SSH_KEY            path to Proxmox SSH key (default: ~/.ssh/id_ansible)
 #   TALOS_DIR          path to talos/_out/ (default: talos/_out relative to repo root)
-# SSH_OPTS is a space-separated option string by design (config.env), and the remote
-# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
-# shellcheck disable=SC2086,SC2029
+# Variables such as hosts, ports and mount paths are interpolated into the remote
+# command on purpose (client-side expansion), so SC2029 does not apply here.
+# shellcheck disable=SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 SSH_KEY="${SSH_KEY:-${HOME}/.ssh/id_ansible}"
-SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
+SSH_OPTS=(-i "${SSH_KEY}" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5)
 TALOS_DIR="${REPO_ROOT}/talos/_out"
 
 CONTROLPLANE_IPS="${CONTROLPLANE_IPS:-192.168.86.101}"
@@ -62,14 +62,14 @@ declare -A MAC_TO_VMID
 
 log "Reading VM configs from Proxmox nodes..."
 for pve in $PVE_NODES; do
-  node_name=$(ssh $SSH_OPTS "root@${pve}" "hostname" 2>/dev/null || echo "$pve")
+  node_name=$(ssh "${SSH_OPTS[@]}" "root@${pve}" "hostname" 2>/dev/null || echo "$pve")
 
   # Get all VM IDs on this node
-  vmids=$(ssh $SSH_OPTS "root@${pve}" \
+  vmids=$(ssh "${SSH_OPTS[@]}" "root@${pve}" \
     "qm list 2>/dev/null | awk 'NR>1 {print \$1}'" 2>/dev/null || true)
 
   for vmid in $vmids; do
-    config=$(ssh $SSH_OPTS "root@${pve}" "qm config ${vmid} 2>/dev/null" || true)
+    config=$(ssh "${SSH_OPTS[@]}" "root@${pve}" "qm config ${vmid} 2>/dev/null" || true)
 
     # Only process VMs tagged as talos-proxmox
     if echo "$config" | grep -q "talos-proxmox"; then
@@ -96,12 +96,12 @@ done
 
 echo ""
 log "Ping-sweeping 192.168.86.50-254 to populate ARP tables (this takes ~5s)..."
-ssh $SSH_OPTS "root@${ARP_PROBE_NODE}" \
+ssh "${SSH_OPTS[@]}" "root@${ARP_PROBE_NODE}" \
   'for i in $(seq 50 254); do ping -c1 -W1 192.168.86.$i &>/dev/null & done; wait; sleep 1' \
   2>/dev/null
 
 # --- Step 2: Look up current IPs from ARP table ---
-ARP_TABLE=$(ssh $SSH_OPTS "root@${ARP_PROBE_NODE}" "ip neigh show" 2>/dev/null)
+ARP_TABLE=$(ssh "${SSH_OPTS[@]}" "root@${ARP_PROBE_NODE}" "ip neigh show" 2>/dev/null)
 
 declare -A MAC_TO_CURRENT_IP
 while IFS= read -r line; do

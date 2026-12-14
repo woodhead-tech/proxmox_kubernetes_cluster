@@ -3,9 +3,6 @@
 # Warns at COROSYNC_WARN_MB (default 800MB), alerts at COROSYNC_CRIT_MB (default 1200MB).
 # The systemd MemoryMax=1500M override will auto-restart corosync at 1500MB,
 # but we want early warning before it gets there.
-# SSH_OPTS is a space-separated option string by design (config.env), and the remote
-# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
-# shellcheck disable=SC2086,SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +11,7 @@ source "$SCRIPT_DIR/../lib/notify.sh"
 # shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
-SSH_OPTS="-i $SSH_KEY -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes"
+SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o BatchMode=yes)
 
 WARN_MB="${COROSYNC_WARN_MB:-800}"
 CRIT_MB="${COROSYNC_CRIT_MB:-1200}"
@@ -34,7 +31,7 @@ for entry in "${PVE_NODES[@]}"; do
     ip="${entry%%:*}"
     name="${entry##*:}"
 
-    rss_kb=$(ssh $SSH_OPTS "root@${ip}" \
+    rss_kb=$(ssh "${SSH_OPTS[@]}" "root@${ip}" \
         'ps -o rss= -p $(pgrep corosync 2>/dev/null) 2>/dev/null || echo 0' 2>/dev/null || echo 0)
     rss_mb=$(( rss_kb / 1024 ))
 
