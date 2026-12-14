@@ -14,6 +14,8 @@ make_stub() {
 #!/usr/bin/env bash
 name=$(basename "$0")
 printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
+# One argument per line (calls separated by "--") so tests can check quoting exactly.
+printf '%s\n' "$@" >> "$STUB_DATA/$name.argv"; echo "--" >> "$STUB_DATA/$name.argv"
 rules="$STUB_DATA/$name.rules"
 [[ -f "$rules" ]] || exit 0
 while IFS='|' read -r glob rc out; do

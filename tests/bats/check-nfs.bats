@@ -29,6 +29,14 @@ run_check() { run bash "$WD/checks/check-nfs.sh"; }
   grep -q 'BatchMode=yes' "$STUB_LOG"
 }
 
+@test "a key path containing spaces reaches ssh as a single argument" {
+  sed -i 's|^SSH_KEY=.*|SSH_KEY="/tmp/key dir/id"|' "$WD/config.env"
+  stub_rule ssh '*timeout*' 0 'OK\n'
+  run_check
+  [ "$status" -eq 0 ]
+  grep -qFx '/tmp/key dir/id' "$STUB_DATA/ssh.argv"
+}
+
 @test "maintenance flag skips the check entirely" {
   touch "$MAINT"
   run_check
