@@ -6,13 +6,12 @@ SLOW_MS=50
 LOG=/var/log/pinglog.log
 probe() {
   local t=$1 out rtt
-  out=$(ping -c1 -W1 "$t" 2>&1)
-  if [ $? -ne 0 ]; then
+  if ! out=$(ping -c1 -W1 "$t" 2>&1); then
     echo "$(date -u +%FT%TZ) $t LOSS" >> "$LOG"
   else
     rtt=$(sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p' <<<"$out")
-    # awk handles the float compare; bash can't
-    awk -v r="$rtt" -v s="$SLOW_MS" 'BEGIN{exit !(r>s)}' && echo "$(date -u +%FT%TZ) $t SLOW ${rtt}ms" >> "$LOG"
+    # awk handles the float compare; bash can't. Skip if ping exited 0 with no time= field.
+    [ -n "$rtt" ] && awk -v r="$rtt" -v s="$SLOW_MS" 'BEGIN{exit !(r+0>s+0)}' && echo "$(date -u +%FT%TZ) $t SLOW ${rtt}ms" >> "$LOG"
   fi
 }
 while true; do

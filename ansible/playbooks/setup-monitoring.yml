@@ -98,6 +98,8 @@
           - ca-certificates
           - curl
           - gnupg
+          - iputils-ping  # pinglog.sh
+          - logrotate     # pinglog rotation
         state: present
 
     # --- Docker Installation ---
