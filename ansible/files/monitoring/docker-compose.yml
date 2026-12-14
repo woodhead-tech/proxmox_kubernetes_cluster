@@ -160,7 +160,9 @@ services:
     cap_add:
       - NET_RAW
     environment:
-      - NEST_SEEDS=192.168.86.1
+      # Router + both leaf points (DHCP-reserved); no /24 sweep, see exporter.py
+      - NEST_SEEDS=192.168.86.1,192.168.86.50,192.168.86.64
+      - DISCOVERY_SCAN=0
       - NEST_SUBNET=192.168.86
       - LOOP_IFACE=eth0
       - LISTEN_PORT=9668
