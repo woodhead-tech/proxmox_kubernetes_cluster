@@ -4,6 +4,7 @@
 PREREQ=""
 prereqs() { echo "$PREREQ"; }
 case "${1:-}" in prereqs) prereqs; exit 0 ;; esac
+# shellcheck source=/dev/null  # only exists inside the initramfs build environment
 . /usr/share/initramfs-tools/hook-functions
 copy_exec /usr/sbin/resize2fs
 copy_exec /usr/sbin/tune2fs

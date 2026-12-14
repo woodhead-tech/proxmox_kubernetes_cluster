@@ -3,10 +3,15 @@
 # Restart SABnzbd if it appears hung after NFS recovery.
 #
 # MAINTENANCE MODE: touch /opt/watchdog/maintenance/arr-stack to skip this check.
+# SSH_OPTS is a space-separated option string by design (config.env), and the remote
+# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
+# shellcheck disable=SC2086,SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../lib/notify.sh
 source "$SCRIPT_DIR/../lib/notify.sh"
+# shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
 MAINTENANCE_FLAG="/opt/watchdog/maintenance/arr-stack"

@@ -4,7 +4,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../lib/notify.sh
 source "$SCRIPT_DIR/../lib/notify.sh"
+# shellcheck source=/dev/null  # config.env is rendered on the host from config.env.j2
 source "$SCRIPT_DIR/../config.env"
 
 # "name:moonraker_ip:port"

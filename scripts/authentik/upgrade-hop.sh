@@ -11,14 +11,14 @@ mkdir -p /root/patch-backups; chmod 700 /root/patch-backups
 umask 077
 
 echo "[1] dump"
-docker exec authentik-postgres pg_dump -U authentik -Fc authentik > /root/patch-backups/authentik-before-$tag.dump || { echo "dump failed"; exit 11; }
-chmod 600 /root/patch-backups/authentik-before-$tag.dump
-echo "    $(du -h /root/patch-backups/authentik-before-$tag.dump | cut -f1)"
-cp -a docker-compose.yml /root/patch-backups/authentik-compose-before-$tag.yml
+docker exec authentik-postgres pg_dump -U authentik -Fc authentik > "/root/patch-backups/authentik-before-${tag}.dump" || { echo "dump failed"; exit 11; }
+chmod 600 "/root/patch-backups/authentik-before-${tag}.dump"
+echo "    $(du -h "/root/patch-backups/authentik-before-${tag}.dump" | cut -f1)"
+cp -a docker-compose.yml "/root/patch-backups/authentik-compose-before-${tag}.yml"
 
 echo "[2] pull amd64 and verify architecture BEFORE changing anything"
-docker pull --platform linux/amd64 ghcr.io/goauthentik/server:$tag >/dev/null 2>&1 || { echo "pull failed"; exit 12; }
-arch=$(docker image inspect ghcr.io/goauthentik/server:$tag --format '{{.Architecture}}')
+docker pull --platform linux/amd64 "ghcr.io/goauthentik/server:${tag}" >/dev/null 2>&1 || { echo "pull failed"; exit 12; }
+arch=$(docker image inspect "ghcr.io/goauthentik/server:${tag}" --format '{{.Architecture}}')
 [ "$arch" = "amd64" ] || { echo "WRONG ARCHITECTURE: $arch (compose untouched)"; exit 13; }
 echo "    arch ok: $arch, disk free $(df -h / | awk 'NR==2{print $4}')"
 

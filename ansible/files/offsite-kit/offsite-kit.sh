@@ -56,6 +56,8 @@ MIN_BYTES=20 step kanboard-plugins.tgz ctexec 211 tar -C /var/lib/docker/volumes
 # Manifest: what is inside, how big, and what failed.
 {
   echo "kit $STAMP from $(hostname)"; echo "recipient $FPR"
+  # ls output is only a human-readable manifest; names here are script-controlled
+  # shellcheck disable=SC2012
   (cd "$W" && sha256sum ./* 2>/dev/null | grep -v MANIFEST; ls -l --time-style=+%F ./* | awk '{print $5, $7}')
   echo "failed: ${FAILS[*]:-none}"
 } >"$W/MANIFEST.txt"

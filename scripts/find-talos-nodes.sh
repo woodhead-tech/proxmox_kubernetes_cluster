@@ -20,6 +20,9 @@
 #   WORKER_IPS         comma-separated final worker IPs (default: 192.168.86.111,112,113)
 #   SSH_KEY            path to Proxmox SSH key (default: ~/.ssh/id_ansible)
 #   TALOS_DIR          path to talos/_out/ (default: talos/_out relative to repo root)
+# SSH_OPTS is a space-separated option string by design (config.env), and the remote
+# commands expand client-side on purpose, so SC2086/SC2029 do not apply here.
+# shellcheck disable=SC2086,SC2029
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,7 +89,7 @@ if [[ ${#MAC_TO_VMID[@]} -eq 0 ]]; then
 fi
 
 # We expect one MAC per final IP — map in order: CPs first, then workers
-SORTED_MACS=($(for m in "${!MAC_TO_VMID[@]}"; do echo "$m"; done | sort))
+mapfile -t SORTED_MACS < <(for m in "${!MAC_TO_VMID[@]}"; do echo "$m"; done | sort)
 for i in "${!SORTED_MACS[@]}"; do
   [[ $i -lt ${#ALL_FINAL_IPS[@]} ]] && MAC_TO_FINAL_IP["${SORTED_MACS[$i]}"]="${ALL_FINAL_IPS[$i]}"
 done
@@ -113,7 +116,6 @@ printf "%-20s %-20s %-20s %-12s %s\n" "EXPECTED IP" "CURRENT IP" "STATUS" "VMID"
 printf "%-20s %-20s %-20s %-12s %s\n" "-----------" "----------" "------" "----" "---"
 
 declare -A DHCP_TO_FINAL    # dhcp_ip → final_ip
-declare -A FINAL_TO_DHCP    # final_ip → dhcp_ip
 
 all_at_final=1
 
@@ -130,7 +132,6 @@ for mac in "${SORTED_MACS[@]}"; do
   else
     status="DHCP"
     DHCP_TO_FINAL["$current_ip"]="$final_ip"
-    FINAL_TO_DHCP["$final_ip"]="$current_ip"
     all_at_final=0
   fi
 
@@ -205,8 +206,11 @@ for dhcp_ip in "${!DHCP_TO_FINAL[@]}"; do
   fi
 
   log "Applying config to ${dhcp_ip} (→ ${final_ip}) from ${config_file##*/}"
-  talosctl apply-config --insecure --nodes "${dhcp_ip}" --file "${config_file}" && \
-    ok "Applied to ${dhcp_ip}" || warn "Failed to apply to ${dhcp_ip}"
+  if talosctl apply-config --insecure --nodes "${dhcp_ip}" --file "${config_file}"; then
+    ok "Applied to ${dhcp_ip}"
+  else
+    warn "Failed to apply to ${dhcp_ip}"
+  fi
 done
 
 echo ""

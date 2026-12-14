@@ -64,6 +64,8 @@ hc_ping() {
   # Never let a heartbeat problem change the script's own exit status.
   curl -fsS -m 10 --retry 3 -o /dev/null "${HC_PING_URL}${1:-}" 2>/dev/null || true
 }
+# rc is assigned inside the trap string itself, which shellcheck cannot see
+# shellcheck disable=SC2154
 trap 'rc=$?; if [[ ${rc} -eq 0 ]]; then hc_ping; else hc_ping /fail; fi' EXIT
 hc_ping /start
 

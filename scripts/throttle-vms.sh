@@ -14,7 +14,7 @@ SSH_KEY="$HOME/.ssh/id_ansible"
 for node in "${NODES[@]}"; do
     echo "--- Checking node $node ---"
     # Get list of running VMs
-    vms=$(ssh -i $SSH_KEY -o BatchMode=yes root@$node "qm list | awk 'NR>1 {print \$1}'")
+    vms=$(ssh -i "$SSH_KEY" -o BatchMode=yes "root@$node" "qm list | awk 'NR>1 {print \$1}'")
     
     for vmid in $vms; do
         # Determine limits
@@ -28,19 +28,19 @@ for node in "${NODES[@]}"; do
         echo "Throttling VM $vmid to $limit IOPS..."
         
         # Extract scsi0 or virtio0 full line
-        config=$(ssh -i $SSH_KEY root@$node "qm config $vmid")
+        config=$(ssh -i "$SSH_KEY" "root@$node" "qm config $vmid")
         
         scsi0=$(echo "$config" | grep "^scsi0:" | awk '{print $2}')
         if [ ! -z "$scsi0" ]; then
             # Remove any existing iops_rd/wr/iothread from the string to avoid duplicates
             clean_scsi0=$(echo "$scsi0" | sed -E 's/,iops_(rd|wr)=[0-9]+//g' | sed -E 's/,iothread=[01]//g')
-            ssh -i $SSH_KEY root@$node "qm set $vmid -scsi0 ${clean_scsi0},iops_rd=$limit,iops_wr=$limit,iothread=1"
+            ssh -i "$SSH_KEY" "root@$node" "qm set $vmid -scsi0 ${clean_scsi0},iops_rd=$limit,iops_wr=$limit,iothread=1"
         fi
         
         virtio0=$(echo "$config" | grep "^virtio0:" | awk '{print $2}')
         if [ ! -z "$virtio0" ]; then
             clean_virtio0=$(echo "$virtio0" | sed -E 's/,iops_(rd|wr)=[0-9]+//g' | sed -E 's/,iothread=[01]//g')
-            ssh -i $SSH_KEY root@$node "qm set $vmid -virtio0 ${clean_virtio0},iops_rd=$limit,iops_wr=$limit,iothread=1"
+            ssh -i "$SSH_KEY" "root@$node" "qm set $vmid -virtio0 ${clean_virtio0},iops_rd=$limit,iops_wr=$limit,iothread=1"
         fi
     done
 done
