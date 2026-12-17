@@ -240,3 +240,9 @@ zpool status
 # 2. Physically replace it (or add a new passthrough disk)
 # 3. In TrueNAS UI: Storage -> Pool -> Manage Devices -> Replace
 ```
+
+## 9. SMB shares for Windows clients (Libby's laptop)
+
+SMB is enabled on TrueNAS with one private and one shared read/write share plus read-only shares for
+photos and media. Details, gotchas and rollback: `docs/runbooks/truenas-smb-libby.md`. To (re)apply:
+`BW_SESSION=$(bw unlock --raw) scripts/truenas/setup-smb-libby.sh`.
