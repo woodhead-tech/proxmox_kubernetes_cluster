@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idempotent setup of Libby's SMB access on TrueNAS (Kanboard #305).
+# Idempotent setup of Libby's SMB access on TrueNAS (Kanboard #305); also creates Brandon's SMB user (bwoodwar).
 # Needs: BW_SESSION exported, bw, jq, curl, openssl. TrueNAS has no SSH, so this uses the REST API.
 # Secrets are kept off process command lines: the admin login goes to curl via a config fd, request
 # bodies via stdin, and the generated libby password reaches jq via the environment. Nothing is
@@ -11,6 +11,7 @@ NAS=192.168.86.40
 LAN=192.168.86.0/24
 ADMIN_ITEM="TrueNAS Web UI (truenas_admin)"
 LIBBY_ITEM="TrueNAS SMB - libby"
+BRANDON_ITEM="TrueNAS SMB - bwoodwar"
 
 item=$(bw get item "$ADMIN_ITEM")
 USR=$(jq -er .login.username <<<"$item"); PW=$(jq -er .login.password <<<"$item"); unset item
@@ -45,19 +46,23 @@ done
 groups=$(tn GET /group)
 jq -e '.[]|select(.name=="family")' <<<"$groups" >/dev/null || tn POST /group '{"name":"family","smb":true}' >/dev/null
 users=$(tn GET /user)
-if ! jq -e '.[]|select(.username=="libby")' <<<"$users" >/dev/null; then
-  pass=$(bw get password "$LIBBY_ITEM" 2>/dev/null || true)
+# ensure_smb_user USERNAME "Full Name" "Vaultwarden item name": SMB-only member of family, nologin.
+ensure_smb_user() {
+  local name=$1 full=$2 vitem=$3 pass gid body
+  jq -e --arg u "$name" '.[]|select(.username==$u)' <<<"$users" >/dev/null && return 0
+  pass=$(bw get password "$vitem" 2>/dev/null || true)
   if [ -z "$pass" ]; then
     pass=$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)
-    bw get template item | P="$pass" N="$NAS" I="$LIBBY_ITEM" \
-      jq '.type=1|.name=$ENV.I|.login={username:"libby",password:$ENV.P,uris:[{uri:("smb://"+$ENV.N)}]}' \
+    bw get template item | P="$pass" N="$NAS" I="$vitem" U="$name" \
+      jq '.type=1|.name=$ENV.I|.login={username:$ENV.U,password:$ENV.P,uris:[{uri:("smb://"+$ENV.N)}]}' \
       | bw encode | bw create item >/dev/null
   fi
   gid=$(tn GET /group | jq -er '.[]|select(.name=="family")|.id')
-  body=$(P="$pass" G="$gid" jq -nc '{username:"libby",full_name:"Libby Woodward",password:$ENV.P,group_create:true,groups:[($ENV.G|tonumber)],home:"/var/empty",shell:"/usr/sbin/nologin",smb:true}')
-  tn POST /user "$body" >/dev/null; unset body
-  unset pass
-fi
+  body=$(P="$pass" G="$gid" U="$name" F="$full" jq -nc '{username:$ENV.U,full_name:$ENV.F,password:$ENV.P,group_create:true,groups:[($ENV.G|tonumber)],home:"/var/empty",shell:"/usr/sbin/nologin",smb:true}')
+  tn POST /user "$body" >/dev/null
+}
+ensure_smb_user libby    "Libby Woodward"   "$LIBBY_ITEM"
+ensure_smb_user bwoodwar "Brandon Woodward" "$BRANDON_ITEM"
 uid=$(tn GET /user  | jq -er '.[]|select(.username=="libby")|.uid')
 fam=$(tn GET /group | jq -er '.[]|select(.name=="family")|.gid')
 lib=$(tn GET /group | jq -er '.[]|select(.name=="libby")|.gid')
