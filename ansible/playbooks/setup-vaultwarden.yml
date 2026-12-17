@@ -23,10 +23,9 @@
 #
 # After deploy:
 #   1. Visit https://vault.woodhead.tech/admin (Authentik will gate it)
-#   2. Create your account at https://vault.woodhead.tech
-#   3. Signups are OFF by default; new users join by admin invite (INVITATIONS_ALLOWED=true).
-#      For a fresh install only, deploy once with -e vaultwarden_signups_allowed=true, create the
-#      first account, then re-run without it.
+#   2. Signups are OFF by default; invite users from the admin panel (INVITATIONS_ALLOWED=true).
+#   3. Fresh install only: deploy once with -e vaultwarden_signups_allowed=true, create the first
+#      account at https://vault.woodhead.tech, then re-run without it.
 
 ---
 - name: Deploy Vaultwarden password manager
