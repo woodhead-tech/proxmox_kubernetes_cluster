@@ -85,6 +85,8 @@ services:
       PROXMOX_OIDC_CLIENT_SECRET: ${PROXMOX_OIDC_CLIENT_SECRET}
       # Client secret for the Homarr OIDC provider declared in blueprints/homarr.yaml. Empty default keeps stack starting without it.
       HOMARR_OIDC_CLIENT_SECRET: ${HOMARR_OIDC_CLIENT_SECRET:-}
+      # Client secret for the Mealie OIDC provider declared in blueprints/mealie.yaml. Empty default keeps stack starting without it.
+      MEALIE_OIDC_CLIENT_SECRET: ${MEALIE_OIDC_CLIENT_SECRET:-}
       # Google login source (blueprints-optional/google.yaml, copied in only when enabled). Empty defaults keep the stack starting without them.
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
