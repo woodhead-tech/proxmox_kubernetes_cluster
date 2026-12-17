@@ -5,10 +5,11 @@
 # by Authentik forwardAuth (see traefik/dynamic/vaultwarden.yml). All other
 # paths use Vaultwarden's own auth so Bitwarden clients work normally.
 #
-# Required vars (pass via -e or store in vault):
-#   vaultwarden_admin_token    — admin panel token (generate with: openssl rand -base64 48)
-#   vaultwarden_smtp_user      — SMTP username (mailcow: vaultwarden@woodhead.tech)
-#   vaultwarden_smtp_password  — SMTP password for the mailbox
+# Required secrets (read from the environment; 'make vaultwarden' loads them from Vaultwarden via BW_SESSION):
+#   VAULTWARDEN_ADMIN_TOKEN    — admin panel token (Vaultwarden note "Vaultwarden Admin Token")
+#   VAULTWARDEN_SMTP_USER      — SMTP username (Mailcow mailbox vaultwarden@woodhead.tech)
+#   VAULTWARDEN_SMTP_PASSWORD  — SMTP password (item "Mailcow mailbox - vaultwarden@woodhead.tech")
+# Passing them with -e still works (extra-vars override) but puts them in argv; avoid it.
 #
 # Optional vars:
 #   vaultwarden_smtp_from      — From address (default: vaultwarden@woodhead.tech)
@@ -16,10 +17,7 @@
 #                                 pass -e vaultwarden_signups_allowed=true only for a brand-new first-account setup)
 #
 # Usage:
-#   ansible-playbook -i inventory/hosts.yml playbooks/setup-vaultwarden.yml \
-#     -e vaultwarden_admin_token=<token> \
-#     -e vaultwarden_smtp_user=vaultwarden@woodhead.tech \
-#     -e vaultwarden_smtp_password=<password>
+#   BW_SESSION=$(bw unlock --raw) make vaultwarden
 #
 # After deploy:
 #   1. Visit https://vault.woodhead.tech/admin (Authentik will gate it)
@@ -36,8 +34,22 @@
     vaultwarden_data: /opt/vaultwarden/data
     vaultwarden_smtp_from: "vaultwarden@woodhead.tech"
     vaultwarden_signups_allowed: "false"
+    # Secrets come from the environment ('make vaultwarden' exports them), so they never sit in argv.
+    vaultwarden_admin_token: "{{ lookup('env', 'VAULTWARDEN_ADMIN_TOKEN') }}"
+    vaultwarden_smtp_user: "{{ lookup('env', 'VAULTWARDEN_SMTP_USER') }}"
+    vaultwarden_smtp_password: "{{ lookup('env', 'VAULTWARDEN_SMTP_PASSWORD') }}"
 
   tasks:
+    # Fail early (without printing any value) if a secret is missing, instead of writing an empty .env.
+    - name: Require the admin token and SMTP credentials
+      ansible.builtin.assert:
+        that:
+          - vaultwarden_admin_token | length > 0
+          - vaultwarden_smtp_user | length > 0
+          - vaultwarden_smtp_password | length > 0
+        fail_msg: "A Vaultwarden secret is empty. Run via 'make vaultwarden' with BW_SESSION set."
+      no_log: true
+
     - name: Install dependencies
       ansible.builtin.apt:
         name: [ca-certificates, curl]
