@@ -78,8 +78,9 @@ share() { # name path ro [auxsmbconf]
   if [ -n "$id" ]; then tn PUT "/sharing/smb/id/$id" "$body" >/dev/null; else tn POST /sharing/smb "$body" >/dev/null; fi
 }
 share libby         /mnt/tank/libby         false
-# force group + masks make every file in the drop folder group-writable by family members
-share family-shared /mnt/tank/family-shared false $'force group = family\ncreate mask = 0660\ndirectory mask = 0770'
+# Only @family members may connect; their files are forced group-writable. "+family" only forces the
+# group for users who are already members, so a non-family SMB user can never ride the force group in.
+share family-shared /mnt/tank/family-shared false $'valid users = @family\nforce group = +family\ncreate mask = 0660\ndirectory mask = 0770\nforce create mode = 0660\nforce directory mode = 0770'
 share photos        /mnt/tank/media/immich  true
 for d in movies tv music books; do share "media-$d" "/mnt/tank/media/$d" true; done
 

@@ -22,8 +22,10 @@ Deliberately not shared: `adult`, `downloads`, `pxe`, `booth`, `.remux-backup`, 
 - A share with `purpose: DEFAULT_SHARE` silently resets `ro` and `hostsallow` on every save. Use `NO_PRESET`.
 - `setperm` rejects a 4-digit mode like `2770` (valid range 000-777).
 - `*.woodhead.tech` does not resolve on the LAN yet (router DNS gap), so clients use `192.168.86.40`.
-- `family-shared` has no setgid bit (setperm rejects it), so the share sets `force group = family` and 0660/0770 masks;
-  without that, files libby creates would be `libby:libby` and other `family` members could not edit them.
+- `family-shared` has no setgid bit (setperm rejects it), so the share sets `valid users = @family`,
+  `force group = +family` and forced 0660/0770 modes. Without that, files libby creates would be
+  `libby:libby` and other `family` members could not edit them. Only `family` members can connect;
+  the `+` matters: a plain `force group` would hand the group to non-members too.
 - The script sends credentials via a curl config fd and stdin, so they never appear in process arguments.
 - SMB does not touch nfsd, so enabling it does not interact with the NFSv4 client-disconnect hands-off rule.
 
