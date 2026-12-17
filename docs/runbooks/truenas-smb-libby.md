@@ -5,7 +5,8 @@ REST API. Re-apply or repair with `BW_SESSION=... scripts/truenas/setup-smb-libb
 
 ## What exists
 - User `libby` (SMB only, nologin). Password only in Vaultwarden item "TrueNAS SMB - libby".
-- Group `family` (libby is a member). Add other SMB users here for `family-shared` write access.
+- User `bwoodwar` (Brandon, same SMB-only setup; password in Vaultwarden item "TrueNAS SMB - bwoodwar"). Both users are in `family`.
+- Group `family` (libby and bwoodwar are members). Add other SMB users here for `family-shared` write access.
 - Datasets `tank/libby` (0700 libby) and `tank/family-shared` (0770 family).
 - Shares, all restricted to 192.168.86.0/24, no guest, access-based enumeration on:
 
