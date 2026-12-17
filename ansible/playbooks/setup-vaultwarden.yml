@@ -7,17 +7,17 @@
 #
 # Required vars (pass via -e or store in vault):
 #   vaultwarden_admin_token    — admin panel token (generate with: openssl rand -base64 48)
-#   vaultwarden_smtp_user      — SMTP username (mailcow: bwoodwar@woodhead.tech)
+#   vaultwarden_smtp_user      — SMTP username (mailcow: vaultwarden@woodhead.tech)
 #   vaultwarden_smtp_password  — SMTP password for the mailbox
 #
 # Optional vars:
-#   vaultwarden_smtp_from      — From address (default: bwoodwar@woodhead.tech)
+#   vaultwarden_smtp_from      — From address (default: vaultwarden@woodhead.tech)
 #   vaultwarden_signups_allowed — true/false (default: true; set false after first account)
 #
 # Usage:
 #   ansible-playbook -i inventory/hosts.yml playbooks/setup-vaultwarden.yml \
 #     -e vaultwarden_admin_token=<token> \
-#     -e vaultwarden_smtp_user=bwoodwar@woodhead.tech \
+#     -e vaultwarden_smtp_user=vaultwarden@woodhead.tech \
 #     -e vaultwarden_smtp_password=<password>
 #
 # After deploy:
@@ -32,7 +32,7 @@
   vars:
     vaultwarden_dir: /opt/vaultwarden
     vaultwarden_data: /opt/vaultwarden/data
-    vaultwarden_smtp_from: "bwoodwar@woodhead.tech"
+    vaultwarden_smtp_from: "vaultwarden@woodhead.tech"
     vaultwarden_signups_allowed: "true"
 
   tasks:
