@@ -15,6 +15,8 @@ Plan: `~/PROJECT_PLANS/libby-laptop/backup-plan.md` (outside git). Laptop LIBBYS
 `BW_SESSION=$(bw unlock --raw) scripts/truenas/setup-snapshots-libby.sh` (idempotent; re-run to change retention).
 - `hourly-*` every hour, keep 24 hours; `daily-*` 02:30, keep 30 days; `weekly-*` Sunday 03:30, keep 8 weeks.
 - A distinct naming prefix per tier so one tier's retention never prunes another tier's snapshots.
+- `allow_empty=true` on all tiers: with false, TrueNAS skips a snapshot when nothing changed since the latest snapshot of ANY tier, so the hourly
+  task would starve the daily and weekly tiers. Empty snapshots cost only metadata (count is capped at 24 + 30 + 8).
 - `snapdir=VISIBLE` on `tank/libby`, so `.zfs/snapshot` is browsable over SMB.
 - Snapshots are copy-on-write and cost almost nothing at this data size. Check with `zfs list -t snapshot` equivalents in the UI
   (Data Protection > Periodic Snapshot Tasks) or `GET /api/v2.0/zfs/snapshot?dataset=tank/libby`.

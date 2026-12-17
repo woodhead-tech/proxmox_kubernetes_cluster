@@ -24,13 +24,16 @@ tn() { # METHOD PATH [json body]
 # The dataset must already exist (created by setup-smb-libby.sh); fail rather than snapshot nothing.
 tn GET "/pool/dataset/id/tank%2Flibby" | jq -e '.name=="tank/libby"' >/dev/null
 
+# allow_empty must be true: with false, TrueNAS skips a snapshot when nothing changed since the latest snapshot of ANY
+# tier, so the hourly task would keep resetting that baseline and starve the daily/weekly tiers (no 30-day/8-week history).
+# Empty snapshots cost only metadata and the count is capped (24 + 30 + 8).
 # ensure_task PREFIX KEEP_VALUE KEEP_UNIT MINUTE HOUR DOM MONTH DOW
 # A distinct naming prefix per tier keeps each tier's retention from pruning another tier's snapshots.
 ensure_task() {
   local prefix=$1 val=$2 unit=$3 min=$4 hour=$5 dom=$6 mon=$7 dow=$8 body id
   body=$(jq -nc --arg d "$DATASET" --arg n "${prefix}-%Y-%m-%d_%H-%M" --argjson v "$val" --arg u "$unit" \
     --arg mi "$min" --arg h "$hour" --arg dm "$dom" --arg mo "$mon" --arg dw "$dow" \
-    '{dataset:$d,recursive:false,enabled:true,allow_empty:false,naming_schema:$n,lifetime_value:$v,lifetime_unit:$u,
+    '{dataset:$d,recursive:false,enabled:true,allow_empty:true,naming_schema:$n,lifetime_value:$v,lifetime_unit:$u,
       schedule:{minute:$mi,hour:$h,dom:$dm,month:$mo,dow:$dw}}')
   id=$(tn GET /pool/snapshottask | jq -r --arg d "$DATASET" --arg p "${prefix}-" \
     '[.[]|select(.dataset==$d and (.naming_schema|startswith($p)))][0].id // empty')
