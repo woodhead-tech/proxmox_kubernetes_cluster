@@ -266,13 +266,21 @@ pxe: ## Deploy PXE boot server (proxy-DHCP + TFTP + HTTP for LAN network install
 zigbee2mqtt: ## Deploy Zigbee2MQTT + Mosquitto on zotac (Zigbee USB dongle bridge for Home Assistant)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-zigbee2mqtt.yml
 
-vaultwarden: ## Deploy Vaultwarden password manager (VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD required)
-	@if [ -z "$(VAULTWARDEN_ADMIN_TOKEN)" ] || [ -z "$(SMTP_USER)" ] || [ -z "$(SMTP_PASSWORD)" ]; then \
-		echo "Usage: make vaultwarden VAULTWARDEN_ADMIN_TOKEN=<token> SMTP_USER=<user> SMTP_PASSWORD=<pass>"; \
+vaultwarden: ## Deploy Vaultwarden password manager (secrets from env or Vaultwarden via BW_SESSION)
+	@# Secrets travel through the environment only: never in argv, never echoed by make, and a dollar sign in a
+	@# token cannot be shell-expanded (same pattern as 'make monitoring'). Each value is taken from the
+	@# environment if already set, else read from Vaultwarden (needs BW_SESSION=$$(bw unlock --raw)).
+	@# Override names: VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD. Do NOT put them after 'make'.
+	@set -e; \
+	export VAULTWARDEN_ADMIN_TOKEN="$${VAULTWARDEN_ADMIN_TOKEN:-$$(bw get notes 'Vaultwarden Admin Token' 2>/dev/null)}"; \
+	export VAULTWARDEN_SMTP_USER="$${SMTP_USER:-$$(bw get username 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
+	export VAULTWARDEN_SMTP_PASSWORD="$${SMTP_PASSWORD:-$$(bw get password 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
+	if [ -z "$$VAULTWARDEN_ADMIN_TOKEN" ] || [ -z "$$VAULTWARDEN_SMTP_USER" ] || [ -z "$$VAULTWARDEN_SMTP_PASSWORD" ]; then \
+		echo "Missing a secret. Export BW_SESSION (bw unlock --raw) so they load from Vaultwarden, or set the env vars"; \
+		echo "VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD in your shell (not on the make command line)."; \
 		exit 1; \
-	fi
-	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-vaultwarden.yml \
-		--extra-vars "vaultwarden_admin_token=$(VAULTWARDEN_ADMIN_TOKEN) vaultwarden_smtp_user=$(SMTP_USER) vaultwarden_smtp_password=$(SMTP_PASSWORD)"
+	fi; \
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-vaultwarden.yml
 
 claude-os: ## Deploy Claude OS AI memory system (OpenAI: OPENAI_API_KEY=sk-..., local: INSTALL_OLLAMA=true)
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-claude-os.yml \
