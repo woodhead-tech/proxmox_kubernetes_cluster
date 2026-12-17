@@ -2,7 +2,12 @@
 #
 # One container, SQLite in the Docker named volume mealie-data. The container listens on 9000 and
 # the compose file publishes it on port 80 of the CT (Traefik: recipes.woodhead.tech). The image
-# is pinned by digest in ansible/files/mealie/docker-compose.yml. No secrets.
+# is pinned by digest in ansible/files/mealie/docker-compose.yml.
+#
+# SSO: Mealie does native OIDC with Authentik. The client secret is not in git; it is written to
+# /opt/mealie/.env (mode 0600, read by docker compose). Source: the MEALIE_OIDC_CLIENT_SECRET environment
+# variable if set, otherwise the Vaultwarden secure note "Authentik OIDC client secret (Mealie)" via the bw CLI
+# on the machine running Ansible (unlock first: export BW_SESSION=$(bw unlock --raw)).
 #
 # Usage:
 #   ansible-playbook -i inventory/hosts.yml playbooks/setup-mealie.yml
@@ -32,6 +37,38 @@
         path: "{{ mealie_dir }}"
         state: directory
         mode: "0755"
+
+    # Secret for the Authentik OIDC login (compose reads it from .env). Same sourcing pattern as setup-authentik.yml.
+    - name: Read the Mealie OIDC client secret from Vaultwarden
+      ansible.builtin.shell:
+        cmd: "bw get item 'Authentik OIDC client secret (Mealie)' | jq -r .notes"
+      delegate_to: localhost
+      become: false
+      register: mealie_oidc_secret_bw
+      changed_when: false
+      check_mode: false    # read-only; must run in --check so the next task can be evaluated
+      failed_when: false   # a missing/locked vault must not abort the deploy; reported by the warning task below
+      no_log: true
+      when: lookup('ansible.builtin.env', 'MEALIE_OIDC_CLIENT_SECRET') | length == 0
+
+    - name: Ensure the OIDC client secret is in the Mealie .env
+      ansible.builtin.copy:
+        content: "MEALIE_OIDC_CLIENT_SECRET={{ mealie_oidc_secret }}\n"
+        dest: "{{ mealie_dir }}/.env"
+        mode: "0600"
+      vars:
+        mealie_oidc_secret: "{{ lookup('ansible.builtin.env', 'MEALIE_OIDC_CLIENT_SECRET') or (mealie_oidc_secret_bw.stdout | default('') | trim) }}"
+      no_log: true
+      notify: restart mealie
+      when: (lookup('ansible.builtin.env', 'MEALIE_OIDC_CLIENT_SECRET') or (mealie_oidc_secret_bw.stdout | default('') | trim)) | length == 64
+
+    - name: Warn loudly when the OIDC client secret could not be found
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: no valid (64 character) MEALIE_OIDC_CLIENT_SECRET found in the environment or in Vaultwarden
+          ("Authentik OIDC client secret (Mealie)"). The existing {{ mealie_dir }}/.env is left untouched; on a fresh
+          deploy Mealie SSO will not work until it exists.
+      when: (lookup('ansible.builtin.env', 'MEALIE_OIDC_CLIENT_SECRET') or (mealie_oidc_secret_bw.stdout | default('') | trim)) | length != 64
 
     - name: Deploy docker-compose.yml
       ansible.builtin.copy:
