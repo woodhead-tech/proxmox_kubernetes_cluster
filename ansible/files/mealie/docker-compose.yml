@@ -14,6 +14,18 @@ services:
       TZ: "America/Los_Angeles"
       BASE_URL: "https://recipes.woodhead.tech"
       DB_ENGINE: sqlite
+      # Native SSO via Authentik (blueprint: ansible/files/authentik/blueprints/mealie.yaml).
+      OIDC_AUTH_ENABLED: "true"
+      OIDC_PROVIDER_NAME: "Authentik"
+      OIDC_CONFIGURATION_URL: "https://auth.woodhead.tech/application/o/mealie/.well-known/openid-configuration"
+      OIDC_CLIENT_ID: "mealie"
+      # Secret comes from /opt/mealie/.env (never in git; Vaultwarden item "Authentik OIDC client secret (Mealie)").
+      OIDC_CLIENT_SECRET: ${MEALIE_OIDC_CLIENT_SECRET}
+      # Create the Mealie user on first SSO login; group claims decide the role.
+      OIDC_SIGNUP_ENABLED: "true"
+      OIDC_USER_GROUP: "Mealie Users"
+      OIDC_ADMIN_GROUP: "authentik Admins"
+      OIDC_AUTO_REDIRECT: "false"
 
 volumes:
   mealie-data:

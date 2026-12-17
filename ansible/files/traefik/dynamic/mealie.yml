@@ -3,7 +3,8 @@
 # Replaces the old recipe-site (decommissioned 2026-08-20, VMID 201/.21).
 # recipes.woodhead.tech now points here.
 #
-# Protected by Authentik.
+# Auth: Mealie does native OIDC with Authentik (blueprints/mealie.yaml), so no forwardAuth middleware here.
+# A forwardAuth in front would force a second login and break the Mealie mobile apps and API tokens.
 
 http:
   routers:
@@ -16,8 +17,6 @@ http:
         certResolver: cloudflare
         domains:
           - main: "*.woodhead.tech"
-      middlewares:
-        - authentik@file
 
   services:
     mealie:
