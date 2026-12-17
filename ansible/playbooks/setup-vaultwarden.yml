@@ -12,7 +12,8 @@
 #
 # Optional vars:
 #   vaultwarden_smtp_from      — From address (default: vaultwarden@woodhead.tech)
-#   vaultwarden_signups_allowed — true/false (default: true; set false after first account)
+#   vaultwarden_signups_allowed — true/false (default: false, so a re-run never reopens public registration;
+#                                 pass -e vaultwarden_signups_allowed=true only for a brand-new first-account setup)
 #
 # Usage:
 #   ansible-playbook -i inventory/hosts.yml playbooks/setup-vaultwarden.yml \
@@ -22,8 +23,9 @@
 #
 # After deploy:
 #   1. Visit https://vault.woodhead.tech/admin (Authentik will gate it)
-#   2. Create your account at https://vault.woodhead.tech
-#   3. Set SIGNUPS_ALLOWED=false and re-run playbook to lock down registration
+#   2. Signups are OFF by default; invite users from the admin panel (INVITATIONS_ALLOWED=true).
+#   3. Fresh install only: deploy once with -e vaultwarden_signups_allowed=true, create the first
+#      account at https://vault.woodhead.tech, then re-run without it.
 
 ---
 - name: Deploy Vaultwarden password manager
@@ -33,7 +35,7 @@
     vaultwarden_dir: /opt/vaultwarden
     vaultwarden_data: /opt/vaultwarden/data
     vaultwarden_smtp_from: "vaultwarden@woodhead.tech"
-    vaultwarden_signups_allowed: "true"
+    vaultwarden_signups_allowed: "false"
 
   tasks:
     - name: Install dependencies
@@ -115,8 +117,8 @@
         msg:
           - "Vaultwarden deployed. Post-deploy checklist:"
           - "1. Visit https://vault.woodhead.tech/admin (Authentik gate)"
-          - "2. Create your account at https://vault.woodhead.tech"
-          - "3. Re-run with -e vaultwarden_signups_allowed=false to lock signups"
+          - "2. Signups are OFF by default: invite users from the admin panel (INVITATIONS_ALLOWED=true)"
+          - "3. Fresh install only: deploy once with -e vaultwarden_signups_allowed=true, create the first account, then re-run without it"
           - "4. Install Bitwarden browser extension, point to https://vault.woodhead.tech"
 
   handlers:
