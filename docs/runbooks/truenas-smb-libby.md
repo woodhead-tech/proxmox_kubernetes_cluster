@@ -22,16 +22,19 @@ Deliberately not shared: `adult`, `downloads`, `pxe`, `booth`, `.remux-backup`, 
 - A share with `purpose: DEFAULT_SHARE` silently resets `ro` and `hostsallow` on every save. Use `NO_PRESET`.
 - `setperm` rejects a 4-digit mode like `2770` (valid range 000-777).
 - `*.woodhead.tech` does not resolve on the LAN yet (router DNS gap), so clients use `192.168.86.40`.
+- `family-shared` has no setgid bit (setperm rejects it), so the share sets `force group = family` and 0660/0770 masks;
+  without that, files libby creates would be `libby:libby` and other `family` members could not edit them.
+- The script sends credentials via a curl config fd and stdin, so they never appear in process arguments.
 - SMB does not touch nfsd, so enabling it does not interact with the NFSv4 client-disconnect hands-off rule.
 
 ## Verify
 ```bash
 smbclient -L 192.168.86.40 -A <authfile> -g | grep ^Disk        # lists the 7 shares
-smbclient //192.168.86.40/media-movies -A <authfile> -c 'put x'  # must be NT_STATUS_ACCESS_DENIED
+smbclient //192.168.86.40/media-movies -A <authfile> -c 'mkdir t'  # must be NT_STATUS_ACCESS_DENIED
 ```
 
 ## Roll back
-Stop and disable `cifs` (`PUT /service/id/cifs {"enable":false}` + `POST /service/stop`), delete the shares
+Stop and disable `cifs` (`PUT /service/id/cifs {"enable":false}` + `POST /service/stop {"service":"cifs"}`), delete the shares
 in Shares > SMB, then optionally delete `tank/libby`, `tank/family-shared`, user `libby` and group `family`.
 
 ## Client side
