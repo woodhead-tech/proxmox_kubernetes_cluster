@@ -270,14 +270,15 @@ vaultwarden: ## Deploy Vaultwarden password manager (secrets from env or Vaultwa
 	@# Secrets travel through the environment only: never in argv, never echoed by make, and a dollar sign in a
 	@# token cannot be shell-expanded (same pattern as 'make monitoring'). Each value is taken from the
 	@# environment if already set, else read from Vaultwarden (needs BW_SESSION=$$(bw unlock --raw)).
-	@# Override names: VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD. Do NOT put them after 'make'.
+	@# Override names: VAULTWARDEN_ADMIN_TOKEN_HASH (Argon2id PHC string, not the plaintext token), SMTP_USER, SMTP_PASSWORD.
+	@# Do NOT put them after 'make'.
 	@set -e; \
-	export VAULTWARDEN_ADMIN_TOKEN="$${VAULTWARDEN_ADMIN_TOKEN:-$$(bw get notes 'Vaultwarden Admin Token' 2>/dev/null)}"; \
-	export VAULTWARDEN_SMTP_USER="$${SMTP_USER:-$$(bw get username 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
-	export VAULTWARDEN_SMTP_PASSWORD="$${SMTP_PASSWORD:-$$(bw get password 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
-	if [ -z "$$VAULTWARDEN_ADMIN_TOKEN" ] || [ -z "$$VAULTWARDEN_SMTP_USER" ] || [ -z "$$VAULTWARDEN_SMTP_PASSWORD" ]; then \
+	export VAULTWARDEN_ADMIN_TOKEN_HASH="$${VAULTWARDEN_ADMIN_TOKEN_HASH:-$$(bw --nointeraction get notes 'Vaultwarden admin hash (Argon2id)' 2>/dev/null)}"; \
+	export VAULTWARDEN_SMTP_USER="$${SMTP_USER:-$$(bw --nointeraction get username 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
+	export VAULTWARDEN_SMTP_PASSWORD="$${SMTP_PASSWORD:-$$(bw --nointeraction get password 'Mailcow mailbox - vaultwarden@woodhead.tech' 2>/dev/null)}"; \
+	if [ -z "$$VAULTWARDEN_ADMIN_TOKEN_HASH" ] || [ -z "$$VAULTWARDEN_SMTP_USER" ] || [ -z "$$VAULTWARDEN_SMTP_PASSWORD" ]; then \
 		echo "Missing a secret. Export BW_SESSION (bw unlock --raw) so they load from Vaultwarden, or set the env vars"; \
-		echo "VAULTWARDEN_ADMIN_TOKEN, SMTP_USER, SMTP_PASSWORD in your shell (not on the make command line)."; \
+		echo "VAULTWARDEN_ADMIN_TOKEN_HASH, SMTP_USER, SMTP_PASSWORD in your shell (not on the make command line)."; \
 		exit 1; \
 	fi; \
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/setup-vaultwarden.yml

@@ -13,7 +13,7 @@ Collect these before starting a from-scratch deploy. Each is consumed by its `ma
 | `DISCORD_WEBHOOK` | `make monitoring`, `make libby-alert`, `make watchdog` | Discord channel webhook URL for alerts |
 | `GRAFANA_PASSWORD` | `make monitoring` | Admin password for Grafana |
 | `PVE_PASSWORD` | `make monitoring` | Proxmox API token value for Prometheus PVE exporter |
-| `VAULTWARDEN_ADMIN_TOKEN` | `make vaultwarden` | Admin token for Vaultwarden web vault |
+| `VAULTWARDEN_ADMIN_TOKEN_HASH` | `make vaultwarden` | Argon2id hash of the Vaultwarden admin token (plaintext stays in the vault only) |
 | `SMTP_USER` | `make vaultwarden`, `make mailserver` | SMTP username for outbound email |
 | `SMTP_PASSWORD` | `make vaultwarden`, `make mailserver` | SMTP password |
 | `BW_SESSION` | `make monitoring`, `make watchdog`, `make ddns`, `make certs-push`, `make certs-pull` | Bitwarden session token — run: `export BW_SESSION=$(bw unlock --raw)` (reads Discord webhooks, healthchecks.io heartbeat URLs, and K8s certs from Vaultwarden) |

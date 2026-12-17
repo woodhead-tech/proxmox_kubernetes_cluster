@@ -6,7 +6,8 @@
 # paths use Vaultwarden's own auth so Bitwarden clients work normally.
 #
 # Required secrets (read from the environment; 'make vaultwarden' loads them from Vaultwarden via BW_SESSION):
-#   VAULTWARDEN_ADMIN_TOKEN    — admin panel token (Vaultwarden note "Vaultwarden Admin Token")
+#   VAULTWARDEN_ADMIN_TOKEN_HASH — Argon2id PHC hash of the admin token (Vaultwarden note "Vaultwarden admin hash (Argon2id)").
+#                                  The plaintext token (note "Vaultwarden Admin Token") is only what you type at /admin; it is never deployed.
 #   VAULTWARDEN_SMTP_USER      — SMTP username (Mailcow mailbox vaultwarden@woodhead.tech)
 #   VAULTWARDEN_SMTP_PASSWORD  — SMTP password (item "Mailcow mailbox - vaultwarden@woodhead.tech")
 # Passing them with -e still works (extra-vars override) but puts them in argv; avoid it.
@@ -35,16 +36,16 @@
     vaultwarden_smtp_from: "vaultwarden@woodhead.tech"
     vaultwarden_signups_allowed: "false"
     # Secrets come from the environment ('make vaultwarden' exports them), so they never sit in argv.
-    vaultwarden_admin_token: "{{ lookup('env', 'VAULTWARDEN_ADMIN_TOKEN') }}"
+    vaultwarden_admin_token_hash: "{{ lookup('env', 'VAULTWARDEN_ADMIN_TOKEN_HASH') }}"
     vaultwarden_smtp_user: "{{ lookup('env', 'VAULTWARDEN_SMTP_USER') }}"
     vaultwarden_smtp_password: "{{ lookup('env', 'VAULTWARDEN_SMTP_PASSWORD') }}"
 
   tasks:
     # Fail early (without printing any value) if a secret is missing, instead of writing an empty .env.
-    - name: Require the admin token and SMTP credentials
+    - name: Require the admin token hash and SMTP credentials
       ansible.builtin.assert:
         that:
-          - vaultwarden_admin_token | length > 0
+          - vaultwarden_admin_token_hash is match('^[$]argon2id[$]')   # refuse a plaintext token
           - vaultwarden_smtp_user | length > 0
           - vaultwarden_smtp_password | length > 0
         fail_msg: "A Vaultwarden secret is empty. Run via 'make vaultwarden' with BW_SESSION set."

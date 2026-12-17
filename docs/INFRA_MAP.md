@@ -122,7 +122,7 @@ k8s
 | `hypervisor-exporter` | -- | `setup-hypervisor-exporter.yml` | `proxmox` (`serial: 1`) | -- | no |
 | `authentik` | -- | `setup-authentik.yml` | `authentik` (`.28`) | `/opt/authentik/.env` (incl. `PROXMOX_OIDC_CLIENT_SECRET`) | no |
 | `wireguard` | -- | `setup-wireguard.yml` | `wireguard` (`.39`) | -- | no |
-| `vaultwarden` | -- | `setup-vaultwarden.yml` | `vaultwarden` (`.43`) | `VAULTWARDEN_ADMIN_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD` | no |
+| `vaultwarden` | -- | `setup-vaultwarden.yml` | `vaultwarden` (`.43`) | `VAULTWARDEN_ADMIN_TOKEN_HASH`, `SMTP_USER`, `SMTP_PASSWORD` | no |
 | `dns` | -- | `setup-dns.yml` | `dns` (`.35`) | -- | no |
 | `step-ca` | -- | `setup-step-ca.yml` | `step-ca` (`.36`) | -- | no |
 | `homeassistant` / `beardie` | -- | `setup-homeassistant.yml` | `homeassistant` (`.41`) | `HA_TOKEN` (optional) | no |
